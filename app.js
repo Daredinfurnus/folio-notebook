@@ -230,8 +230,36 @@
       promptLiked: Boolean(task.promptLiked),
       sticker: typeof task.sticker === 'string' ? task.sticker : '',
       photoId: typeof task.photoId === 'string' ? task.photoId : '',
-      photoCaption: typeof task.photoCaption === 'string' ? task.photoCaption : ''
+      photoCaption: typeof task.photoCaption === 'string' ? task.photoCaption : '',
+      isAutoDraft: Boolean(task.isAutoDraft)
     };
+  }
+
+  function isTaskPageBlank(task) {
+    if (!task) return true;
+    return (
+      !(task.title || '').trim() &&
+      !(task.note || '').trim() &&
+      !(task.journal || '').trim() &&
+      !(task.location || '').trim() &&
+      (!Array.isArray(task.steps) || task.steps.length === 0) &&
+      !task.completed &&
+      !task.photoId &&
+      !task.sticker
+    );
+  }
+
+  function cleanupDraftBlankPage(exceptTaskId = null) {
+    let removed = false;
+    state.tasks = state.tasks.filter((t) => {
+      if (t.id !== exceptTaskId && t.isAutoDraft && isTaskPageBlank(t)) {
+        removed = true;
+        return false;
+      }
+      return true;
+    });
+    if (removed) saveState();
+    return removed;
   }
 
   const COVER_PALETTES = {
@@ -872,6 +900,142 @@
     }
   }
 
+  function playSfx(type = 'ui-click') {
+    if (!state.soundEnabled) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    try {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      const now = audioCtx.currentTime;
+
+      if (type === 'ui-click') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(980, now);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.028);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.04, now + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.036);
+        return;
+      }
+
+      if (type === 'check-on') {
+        [587.33, 880].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const start = now + i * 0.042;
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.065, start + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.13);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(start + 0.14);
+        });
+        return;
+      }
+
+      if (type === 'check-off') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(320, now + 0.065);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.045, now + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+        return;
+      }
+
+      if (type === 'step-add') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1240, now);
+        osc.frequency.exponentialRampToValueAtTime(660, now + 0.045);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.055, now + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.06);
+        return;
+      }
+
+      if (type === 'crumple') {
+        const noiseBuffer = createPinkNoiseBuffer(audioCtx, 0.36);
+        [0, 0.065, 0.14].forEach((offset, i) => {
+          const src = audioCtx.createBufferSource();
+          src.buffer = noiseBuffer;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(2500 - i * 480, now + offset);
+          filter.Q.setValueAtTime(1.3, now + offset);
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.001, now + offset);
+          gain.gain.linearRampToValueAtTime(0.16 - i * 0.02, now + offset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.13);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          src.start(now + offset, offset * 0.5, 0.15);
+        });
+        return;
+      }
+
+      if (type === 'book-open' || type === 'book-close') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(type === 'book-open' ? 128 : 112, now);
+        osc.frequency.exponentialRampToValueAtTime(type === 'book-open' ? 56 : 42, now + 0.13);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+        return;
+      }
+
+      if (type === 'sparkle') {
+        [523.25, 659.25, 783.99, 987.77].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const start = now + i * 0.055;
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.045, start + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(start + 0.26);
+        });
+      }
+    } catch {
+      // Ignore autoplay restrictions
+    }
+  }
+
   function saveState() {
     try {
       localStorage.setItem(getActiveStorageKey(), JSON.stringify(state));
@@ -1053,7 +1217,9 @@
     allBtn.className = `list-tab${state.activeListFilter === 'all' ? ' active' : ''}`;
     allBtn.textContent = 'All Lists';
     allBtn.addEventListener('click', () => {
+      cleanupDraftBlankPage(null);
       state.activeListFilter = 'all';
+      playSfx('ui-click');
       resetDeleteListConfirm();
       closeAllTopPopovers();
       saveState();
@@ -1075,7 +1241,9 @@
 
       btn.append(dot, label);
       btn.addEventListener('click', () => {
+        cleanupDraftBlankPage(null);
         state.activeListFilter = list.id;
+        playSfx('ui-click');
         resetDeleteListConfirm();
         closeAllTopPopovers();
         saveState();
@@ -1157,6 +1325,7 @@
       check.style.fontSize = '0.68rem';
       check.addEventListener('click', () => {
         step.done = !step.done;
+        playSfx(step.done ? 'check-on' : 'check-off');
         if (step.done) recordActivityToday();
         saveState();
         renderSubChecklist(task);
@@ -1173,6 +1342,7 @@
       rmBtn.setAttribute('aria-label', `Remove step ${step.text}`);
       rmBtn.textContent = '×';
       rmBtn.addEventListener('click', () => {
+        playSfx('check-off');
         task.steps = task.steps.filter((s) => s.id !== step.id);
         saveState();
         renderSubChecklist(task);
@@ -1259,7 +1429,10 @@
     el.deleteTaskPageBtn.classList.toggle('hidden', !hasTask);
 
     el.prevPageBtn.disabled = !hasTask || index <= 0;
-    el.nextPageBtn.disabled = !hasTask || index >= visible.length - 1;
+    el.nextPageBtn.disabled = false;
+    el.nextPageBtn.title = !hasTask || index >= visible.length - 1
+      ? 'Flip to a fresh blank page'
+      : 'Flip to next task page';
     el.pageCounter.textContent = hasTask ? `Page ${index + 1} of ${visible.length}` : 'Page 0 of 0';
 
     const displayDate = task ? new Date(task.createdAt) : new Date();
@@ -1398,6 +1571,7 @@
 
         cell.addEventListener('click', () => {
           uiState.selectedCalDate = iso;
+          playSfx('ui-click');
           renderCalendarSpread();
         });
         weekRow.appendChild(cell);
@@ -1475,6 +1649,7 @@
   }
 
   function jumpToTaskPage(taskId) {
+    cleanupDraftBlankPage(taskId);
     state.activeListFilter = 'all';
     uiState.search = '';
     uiState.status = 'all';
@@ -1637,9 +1812,11 @@
   function openBookFromShelf(listId) {
     if (uiState.isAnimatingBook) return;
     uiState.isAnimatingBook = true;
+    cleanupDraftBlankPage(null);
     state.activeListFilter = listId;
     syncActiveThemeToBook(listId);
     saveState();
+    playSfx('book-open');
     playPageFlipSound('next');
 
     el.shelfStage.classList.add('hidden');
@@ -1663,6 +1840,8 @@
   function closeBookToShelf() {
     if (uiState.isAnimatingBook) return;
     uiState.isAnimatingBook = true;
+    cleanupDraftBlankPage(null);
+    playSfx('book-close');
     playPageFlipSound('prev');
 
     const books = getShelfBooks();
@@ -1709,6 +1888,7 @@
       openBookFromShelf(targetId);
       return;
     }
+    cleanupDraftBlankPage(null);
     uiState.mode = mode;
     updateModeUI();
     if (mode === 'calendar') {
@@ -1718,6 +1898,7 @@
       el.calendarSpread.classList.add('entering-rtl');
       renderCalendarSpread();
     } else {
+      playSfx('ui-click');
       el.calendarSpread.classList.remove('entering-rtl');
       renderAll();
     }
@@ -1764,8 +1945,76 @@
 
     flipMidTimer = setTimeout(() => {
       state.currentTaskId = nextId;
+      const removed = cleanupDraftBlankPage(nextId);
+      if (removed) {
+        playSfx('crumple');
+        showToast('Empty blank page removed.');
+      }
       saveState();
       renderAll();
+    }, 190);
+
+    flipEndTimer = setTimeout(() => {
+      el.flipOverlay.className = 'flip-overlay hidden';
+      uiState.isFlipping = false;
+    }, 430);
+  }
+
+  function createTrailingDraftPage() {
+    let targetListId = state.activeListFilter;
+    if (targetListId === 'all' || !getListById(targetListId)) {
+      if (state.lists.length === 0) {
+        state.lists.push({ id: createId('list'), name: 'General', color: '#b84a39', createdAt: Date.now() });
+      }
+      const primaryList = state.lists.find((l) => !l.showOnShelf) || state.lists[0];
+      targetListId = primaryList.id;
+    }
+
+    const draftTask = normalizeTask({
+      id: createId('task'),
+      listId: targetListId,
+      title: '',
+      note: '',
+      steps: [],
+      priority: uiState.priority !== 'all' ? uiState.priority : 'medium',
+      dueDate: '',
+      completed: false,
+      createdAt: Date.now(),
+      promptIndex: pickUnusedPromptIndex(state.tasks),
+      isAutoDraft: true
+    });
+
+    if (uiState.status === 'completed') uiState.status = 'all';
+    state.tasks.push(draftTask);
+    state.currentTaskId = draftTask.id;
+    saveState();
+    renderAll();
+    el.taskTitleInput.focus();
+  }
+
+  function flipNextOrCreateBlankPage() {
+    if (uiState.isFlipping) return;
+    const { visible, task, index } = getCurrentTaskAndIndex();
+    if (index !== -1 && index < visible.length - 1) {
+      flipToIndex(index + 1, 'next');
+      return;
+    }
+
+    if (task && task.isAutoDraft && isTaskPageBlank(task)) {
+      playSfx('ui-click');
+      el.taskTitleInput.focus();
+      showToast('Write something on this page first.');
+      return;
+    }
+
+    clearTimeout(flipMidTimer);
+    clearTimeout(flipEndTimer);
+    playPageFlipSound('next');
+    el.flipOverlay.className = 'flip-overlay flip-next';
+    uiState.isFlipping = true;
+
+    flipMidTimer = setTimeout(() => {
+      createTrailingDraftPage();
     }, 190);
 
     flipEndTimer = setTimeout(() => {
@@ -2140,6 +2389,7 @@
     const btn = e.target.closest('.cover-chip');
     if (!btn) return;
     state.theme.cover = btn.dataset.cover;
+    playSfx('ui-click');
     persistThemeToActiveBook();
     saveState();
     applyThemeAndAudio();
@@ -2150,6 +2400,7 @@
     const btn = e.target.closest('.paper-chip');
     if (!btn) return;
     state.theme.paper = btn.dataset.paper;
+    playSfx('ui-click');
     persistThemeToActiveBook();
     saveState();
     applyThemeAndAudio();
@@ -2159,6 +2410,7 @@
     const btn = e.target.closest('.paper-chip');
     if (!btn) return;
     state.theme.font = btn.dataset.font;
+    playSfx('ui-click');
     persistThemeToActiveBook();
     saveState();
     applyThemeAndAudio();
@@ -2168,6 +2420,7 @@
     const btn = e.target.closest('.paper-chip');
     if (!btn) return;
     state.theme.spine = btn.dataset.spine;
+    playSfx('ui-click');
     persistThemeToActiveBook();
     saveState();
     applyThemeAndAudio();
@@ -2182,8 +2435,8 @@
     state.soundEnabled = !state.soundEnabled;
     saveState();
     applyThemeAndAudio();
-    if (state.soundEnabled) playPageFlipSound();
-    showToast(state.soundEnabled ? 'Page-flip sound on.' : 'Page-flip sound muted.');
+    if (state.soundEnabled) playSfx('check-on');
+    showToast(state.soundEnabled ? 'Sound effects on.' : 'Sound effects muted.');
   });
 
   // Task Editing & Sub-Checklist
@@ -2192,6 +2445,7 @@
     if (!task) return;
     task.completed = !task.completed;
     task.completedAt = task.completed ? Date.now() : null;
+    playSfx(task.completed ? 'check-on' : 'check-off');
     if (task.completed) recordActivityToday();
     saveState();
     renderAll();
@@ -2236,6 +2490,7 @@
     if (!task || !text) return;
     task.steps.push({ id: createId('step'), text, done: false });
     el.newStepInput.value = '';
+    playSfx('step-add');
     saveState();
     renderSubChecklist(task);
   });
@@ -2252,6 +2507,7 @@
     if (!task) return;
     task.moodIndex = (task.moodIndex + 1) % MOODS.length;
     el.moodIcon.textContent = MOODS[task.moodIndex];
+    playSfx('ui-click');
     saveState();
   });
 
@@ -2260,7 +2516,7 @@
     const { visible, task, index } = getCurrentTaskAndIndex();
     if (!task) return;
     uiState.isFlipping = true;
-    playPageFlipSound('prev');
+    playSfx('crumple');
     el.binderSpread.classList.add('crumpling');
     el.crumpleBall.classList.remove('hidden');
 
@@ -2302,6 +2558,7 @@
     if (!task) return;
     task.customPrompt = null;
     task.promptIndex = pickUnusedPromptIndex(state.tasks, task.promptIndex);
+    playSfx('ui-click');
     saveState();
     const prompt = PROMPTS[task.promptIndex];
     el.promptTitle.textContent = prompt.title;
@@ -2312,6 +2569,7 @@
     const { task } = getCurrentTaskAndIndex();
     if (!task) return;
     task.promptLiked = !task.promptLiked;
+    playSfx(task.promptLiked ? 'check-on' : 'check-off');
     el.likePromptBtn.classList.toggle('liked', task.promptLiked);
     saveState();
   });
@@ -2326,6 +2584,7 @@
     recordActivityToday();
     el.journalTextarea.value = task.journal;
     el.journalTimeStamp.textContent = formatTimestamp(task.journalUpdatedAt);
+    playSfx('step-add');
     saveState();
     renderWeekStrip();
     el.journalTextarea.focus();
@@ -2367,6 +2626,7 @@
     const { task } = getCurrentTaskAndIndex();
     if (!opt || !task) return;
     task.sticker = opt.dataset.sticker;
+    playSfx('step-add');
     saveState();
     renderAttachment(task);
   });
@@ -2375,6 +2635,7 @@
     const { task } = getCurrentTaskAndIndex();
     if (!task) return;
     task.sticker = '';
+    playSfx('check-off');
     saveState();
     renderAttachment(task);
   });
@@ -2452,8 +2713,7 @@
   });
 
   el.nextPageBtn.addEventListener('click', () => {
-    const { visible, index } = getCurrentTaskAndIndex();
-    if (index !== -1 && index < visible.length - 1) flipToIndex(index + 1, 'next');
+    flipNextOrCreateBlankPage();
   });
 
   let touchStartX = 0;
@@ -2476,9 +2736,9 @@
       const dx = e.changedTouches[0].clientX - touchStartX;
       const dy = e.changedTouches[0].clientY - touchStartY;
       if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        const { visible, index } = getCurrentTaskAndIndex();
-        if (dx < 0 && index !== -1 && index < visible.length - 1) {
-          flipToIndex(index + 1, 'next');
+        const { index } = getCurrentTaskAndIndex();
+        if (dx < 0) {
+          flipNextOrCreateBlankPage();
         } else if (dx > 0 && index > 0) {
           flipToIndex(index - 1, 'prev');
         }
@@ -2521,8 +2781,7 @@
         const { index } = getCurrentTaskAndIndex();
         if (index > 0) flipToIndex(index - 1, 'prev');
       } else if (e.key === 'ArrowRight') {
-        const { visible, index } = getCurrentTaskAndIndex();
-        if (index !== -1 && index < visible.length - 1) flipToIndex(index + 1, 'next');
+        flipNextOrCreateBlankPage();
       }
     }
   });
@@ -3388,6 +3647,7 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     if (!btn) return;
     closeHeroBookPreview();
     state.theme.cover = btn.dataset.cover;
+    playSfx('ui-click');
     saveState();
     applyThemeAndAudio();
   });
@@ -3434,6 +3694,7 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     const createdBookId = await tailorNotebookWithAI(title, topic, { asNewBook, bookTheme: { ...state.theme } });
     el.tailorFinishBtn.disabled = false;
     el.tailorFinishBtn.textContent = 'Tailor & Open ✨';
+    playSfx('sparkle');
 
     uiState.mode = 'shelf';
     const books = getShelfBooks();
@@ -3485,6 +3746,7 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     steps.slice(0, 4).forEach((text) => {
       task.steps.push({ id: createId('step'), text: String(text), done: false });
     });
+    playSfx('sparkle');
     saveState();
     renderSubChecklist(task);
     showToast('AI added action steps!');
@@ -3512,6 +3774,7 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
       };
     }
     task.customPrompt = quote;
+    playSfx('sparkle');
     saveState();
     el.promptTitle.textContent = quote.title;
     el.promptText.textContent = quote.text;
@@ -3542,6 +3805,7 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     task.journal = `${task.journal.trimEnd()}${sep}${insight}`;
     task.journalUpdatedAt = Date.now();
     recordActivityToday();
+    playSfx('sparkle');
     saveState();
     el.journalTextarea.value = task.journal;
     el.journalTimeStamp.textContent = formatTimestamp(task.journalUpdatedAt);
