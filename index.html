@@ -442,27 +442,35 @@
   </dialog>
 
   <!-- Theme Customization Dialog -->
-  <dialog class="ink-dialog" id="themeDialog" aria-labelledby="themeDialogTitle">
+  <dialog class="ink-dialog dialog-wide" id="themeDialog" aria-labelledby="themeDialogTitle">
     <div class="dialog-form">
       <h3 id="themeDialogTitle" class="dialog-title">Customize Notebook</h3>
 
       <div class="theme-group">
-        <div class="section-caption">Binder Cover</div>
+        <div class="section-caption">Binder Cover &amp; Accent Palette (12)</div>
         <div class="cover-choices" id="coverChoices">
-          <button type="button" class="cover-chip" data-cover="crimson"><span class="cover-swatch" style="background:#eb2939"></span>Crimson Editorial</button>
+          <button type="button" class="cover-chip" data-cover="crimson"><span class="cover-swatch" style="background:linear-gradient(135deg,#eb2939 50%,#f8f6f2 50%)"></span>Crimson Editorial</button>
           <button type="button" class="cover-chip" data-cover="sky"><span class="cover-swatch" style="background:#b8ddfb"></span>Sky Blue</button>
           <button type="button" class="cover-chip" data-cover="sage"><span class="cover-swatch" style="background:#bdd9c2"></span>Sage Linen</button>
           <button type="button" class="cover-chip" data-cover="leather"><span class="cover-swatch" style="background:#d5ae86"></span>Warm Leather</button>
           <button type="button" class="cover-chip" data-cover="rose"><span class="cover-swatch" style="background:#efc8d0"></span>Blush Rose</button>
-          <button type="button" class="cover-chip" data-cover="charcoal"><span class="cover-swatch" style="background:#464d57"></span>Charcoal</button>
+          <button type="button" class="cover-chip" data-cover="charcoal"><span class="cover-swatch" style="background:#464d57"></span>Charcoal Noir</button>
+          <button type="button" class="cover-chip" data-cover="linen"><span class="cover-swatch" style="background:linear-gradient(135deg,#e6ded4 50%,#6b625b 50%)"></span>Quiet Linen</button>
+          <button type="button" class="cover-chip" data-cover="archivist"><span class="cover-swatch" style="background:linear-gradient(135deg,#636b5e 50%,#c4a47c 50%)"></span>Archivist Olive</button>
+          <button type="button" class="cover-chip" data-cover="sandstone"><span class="cover-swatch" style="background:linear-gradient(135deg,#c7ad94 50%,#8a6e57 50%)"></span>Sunlit Sandstone</button>
+          <button type="button" class="cover-chip" data-cover="driedrose"><span class="cover-swatch" style="background:linear-gradient(135deg,#c49e96 50%,#3d2c2a 50%)"></span>Dried Rose Ledger</button>
+          <button type="button" class="cover-chip" data-cover="botanical"><span class="cover-swatch" style="background:linear-gradient(135deg,#d8dcd6 50%,#606c38 50%)"></span>Gothic Botanical</button>
+          <button type="button" class="cover-chip" data-cover="poet"><span class="cover-swatch" style="background:linear-gradient(135deg,#9db4ce 50%,#4a3b32 50%)"></span>Poet's Corner</button>
         </div>
       </div>
 
       <div class="theme-group">
-        <div class="section-caption">Paper Style</div>
+        <div class="section-caption">Paper Style (6)</div>
         <div class="paper-choices" id="paperChoices">
           <button type="button" class="paper-chip" data-paper="ruled">Ruled Lines</button>
           <button type="button" class="paper-chip" data-paper="dots">Dot Grid</button>
+          <button type="button" class="paper-chip" data-paper="grid">Graph Grid</button>
+          <button type="button" class="paper-chip" data-paper="parchment">Warm Parchment</button>
           <button type="button" class="paper-chip" data-paper="blank">Blank Cream</button>
           <button type="button" class="paper-chip" data-paper="evening">Evening Ink (Dark)</button>
         </div>
