@@ -1455,21 +1455,23 @@
   }
 
   function getShelfBooks() {
-    return [
-      {
-        id: 'all',
-        name: state.notebookName || 'All Lists',
-        color: '#eb2939',
-        spine: '#b81d2a',
-        count: state.tasks.length
-      },
-      ...state.lists.map((l) => ({
+    const extraBooks = state.lists
+      .filter((l) => l.showOnShelf === true)
+      .map((l) => ({
         id: l.id,
         name: l.name,
         color: l.color,
         spine: '#24211c',
         count: state.tasks.filter((t) => t.listId === l.id).length
-      }))
+      }));
+    return [
+      {
+        id: 'all',
+        name: state.notebookName && state.notebookName !== 'All Lists' ? state.notebookName : 'My Notebook',
+        isThemeBook: true,
+        count: state.tasks.length
+      },
+      ...extraBooks
     ];
   }
 
@@ -1481,6 +1483,8 @@
     const activeBook = books[uiState.shelfIndex];
     el.shelfActiveTitle.textContent = activeBook.name;
     el.shelfActiveCount.textContent = `${activeBook.count} ${activeBook.count === 1 ? 'Page' : 'Pages'}`;
+    el.shelfPrevBtn.classList.toggle('hidden', books.length <= 1);
+    el.shelfNextBtn.classList.toggle('hidden', books.length <= 1);
     el.shelfPrevBtn.disabled = uiState.shelfIndex <= 0;
     el.shelfNextBtn.disabled = uiState.shelfIndex >= books.length - 1;
 
@@ -1489,7 +1493,7 @@
       const offset = idx - uiState.shelfIndex;
       const absOffset = Math.abs(offset);
       const card = document.createElement('div');
-      card.className = `shelf-book${offset === 0 ? ' is-center' : ''}${uiState.justAddedShelfBookId === book.id ? ' dropping-in' : ''}`;
+      card.className = `shelf-book${book.isThemeBook ? ' is-user-book' : ''}${offset === 0 ? ' is-center' : ''}${uiState.justAddedShelfBookId === book.id ? ' dropping-in' : ''}`;
       card.setAttribute('role', 'option');
       card.setAttribute('aria-selected', String(offset === 0));
 
@@ -1500,11 +1504,15 @@
       card.style.opacity = absOffset > 2 ? '0' : offset === 0 ? '1' : '0.78';
       card.style.pointerEvents = absOffset > 2 ? 'none' : 'auto';
       card.style.zIndex = String(10 - absOffset);
-      card.style.background = book.color;
+      if (!book.isThemeBook && book.color) {
+        card.style.background = book.color;
+      }
 
       const spine = document.createElement('div');
       spine.className = 'shelf-book-spine';
-      spine.style.background = book.spine;
+      if (!book.isThemeBook && book.spine) {
+        spine.style.background = book.spine;
+      }
 
       const face = document.createElement('div');
       face.className = 'shelf-book-face';
@@ -1513,6 +1521,12 @@
       motif.className = 'shelf-book-motif';
 
       const titleWrap = document.createElement('div');
+      if (book.isThemeBook) {
+        const kickerEl = document.createElement('div');
+        kickerEl.className = 'hero-book-kicker';
+        kickerEl.textContent = 'Personal Notebook';
+        titleWrap.appendChild(kickerEl);
+      }
       const nameEl = document.createElement('div');
       nameEl.className = 'shelf-book-name';
       nameEl.textContent = book.name;
@@ -1874,6 +1888,7 @@
   el.shelfThemeBtn.addEventListener('click', () => el.themeDialog.showModal());
 
   el.shelfNewListBtn.addEventListener('click', () => {
+    uiState.creatingShelfBook = true;
     el.newListForm.classList.remove('hidden');
     el.newListNameInput.focus();
   });
@@ -1913,12 +1928,14 @@
   document.addEventListener('click', closeAllTopPopovers);
 
   el.newListBtn.addEventListener('click', () => {
+    uiState.creatingShelfBook = false;
     closeAllTopPopovers();
     const hidden = el.newListForm.classList.toggle('hidden');
     if (!hidden) el.newListNameInput.focus();
   });
 
   el.cancelNewListBtn.addEventListener('click', () => {
+    uiState.creatingShelfBook = false;
     el.newListForm.classList.add('hidden');
     el.newListNameInput.value = '';
   });
@@ -1936,17 +1953,27 @@
     e.preventDefault();
     const name = el.newListNameInput.value.trim();
     if (!name) return;
-    const list = { id: createId('list'), name, color: uiState.selectedSwatch, createdAt: Date.now() };
+    const isShelfAddition = Boolean(uiState.creatingShelfBook);
+    uiState.creatingShelfBook = false;
+    const list = {
+      id: createId('list'),
+      name,
+      color: uiState.selectedSwatch,
+      showOnShelf: isShelfAddition,
+      createdAt: Date.now()
+    };
     state.lists.push(list);
     state.activeListFilter = list.id;
-    uiState.justAddedShelfBookId = list.id;
-    const books = getShelfBooks();
-    uiState.shelfIndex = books.findIndex((b) => b.id === list.id);
+    if (isShelfAddition) {
+      uiState.justAddedShelfBookId = list.id;
+      const books = getShelfBooks();
+      uiState.shelfIndex = Math.max(0, books.findIndex((b) => b.id === list.id));
+    }
     el.newListNameInput.value = '';
     el.newListForm.classList.add('hidden');
     saveState();
     renderAll();
-    showToast(`Created "${name}" list.`);
+    showToast(`Created "${name}"${isShelfAddition ? ' notebook' : ' list'}.`);
   });
 
   el.renameListBtn.addEventListener('click', () => {
