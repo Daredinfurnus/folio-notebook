@@ -234,6 +234,27 @@
     };
   }
 
+  const COVER_PALETTES = {
+    crimson: { outer: '#f8f6f2', inner: '#eae6de', border: 'rgba(24, 22, 22, 0.16)', accent: '#e12637', dark: false },
+    sky: { outer: '#b8ddfb', inner: '#9bc8f0', border: 'rgba(114, 166, 214, 0.5)', accent: '#2f7ec7', dark: false },
+    sage: { outer: '#c5dec9', inner: '#9ec4a6', border: 'rgba(96, 146, 108, 0.45)', accent: '#3b6e52', dark: false },
+    leather: { outer: '#d7b28a', inner: '#b88b5e', border: 'rgba(130, 88, 49, 0.45)', accent: '#a85432', dark: false },
+    rose: { outer: '#f2ccd4', inner: '#dfa6b2', border: 'rgba(182, 108, 124, 0.45)', accent: '#c74b68', dark: false },
+    charcoal: { outer: '#4b525d', inner: '#333942', border: 'rgba(30, 35, 42, 0.7)', accent: '#d92334', dark: true },
+    linen: { outer: '#f7f3ee', inner: '#dfd6cb', border: 'rgba(107, 98, 91, 0.35)', accent: '#6b625b', dark: false },
+    archivist: { outer: '#6f7769', inner: '#52594d', border: 'rgba(196, 164, 124, 0.45)', accent: '#9a7446', dark: true },
+    sandstone: { outer: '#d3b89e', inner: '#b89a7e', border: 'rgba(138, 110, 87, 0.45)', accent: '#8a6e57', dark: false },
+    driedrose: { outer: '#cfaaa2', inner: '#b08980', border: 'rgba(235, 215, 210, 0.4)', accent: '#9e5f58', dark: true },
+    botanical: { outer: '#d8dcd6', inner: '#bcc3b8', border: 'rgba(96, 108, 56, 0.45)', accent: '#606c38', dark: false },
+    poet: { outer: '#a3b8d1', inner: '#849cb9', border: 'rgba(74, 59, 50, 0.35)', accent: '#4c6b8f', dark: false },
+    cobalt: { outer: '#2c4c77', inner: '#1a3150', border: 'rgba(255, 255, 255, 0.22)', accent: '#e63946', dark: true },
+    matcha: { outer: '#cfe1b9', inner: '#afc994', border: 'rgba(113, 131, 85, 0.42)', accent: '#5e7442', dark: false },
+    terracotta: { outer: '#e07a5f', inner: '#c45f45', border: 'rgba(244, 241, 222, 0.35)', accent: '#d45d3f', dark: true },
+    lavender: { outer: '#d8ccf0', inner: '#bfaee0', border: 'rgba(94, 75, 139, 0.35)', accent: '#5e4b8b', dark: false },
+    espresso: { outer: '#463026', inner: '#2e1e17', border: 'rgba(212, 175, 55, 0.42)', accent: '#b38922', dark: true },
+    nordic: { outer: '#eef3f7', inner: '#cfdbe4', border: 'rgba(43, 76, 101, 0.25)', accent: '#2b4c65', dark: false }
+  };
+
   function createStarterState() {
     const personalId = 'list_personal';
     const workId = 'list_work';
@@ -413,6 +434,7 @@
           font: parsed.theme?.font || 'serif',
           spine: parsed.theme?.spine || 'classic'
         },
+        primaryBookTheme: parsed.primaryBookTheme || null,
         lists: parsed.lists,
         tasks
       };
@@ -884,10 +906,19 @@
     return state.lists.find((l) => l.id === id) || null;
   }
 
+  function getExtraShelfBookIds() {
+    return new Set(state.lists.filter((l) => l.showOnShelf === true).map((l) => l.id));
+  }
+
   function getFilteredTasks() {
     const q = uiState.search.trim().toLowerCase();
+    const extraBookIds = getExtraShelfBookIds();
     return state.tasks.filter((task) => {
-      if (state.activeListFilter !== 'all' && task.listId !== state.activeListFilter) return false;
+      if (state.activeListFilter === 'all') {
+        if (extraBookIds.has(task.listId)) return false;
+      } else if (task.listId !== state.activeListFilter) {
+        return false;
+      }
       if (uiState.status === 'active' && task.completed) return false;
       if (uiState.status === 'completed' && !task.completed) return false;
       if (uiState.priority !== 'all' && task.priority !== uiState.priority) return false;
@@ -1454,7 +1485,39 @@
     setMode('notebook');
   }
 
+  function syncActiveThemeToBook(bookId) {
+    if (bookId === 'all') {
+      if (state.primaryBookTheme) {
+        state.theme = { ...state.primaryBookTheme };
+        applyThemeAndAudio();
+      }
+      return;
+    }
+    const list = getListById(bookId);
+    if (list && list.bookTheme) {
+      state.theme = { ...list.bookTheme };
+      applyThemeAndAudio();
+    }
+  }
+
+  function persistThemeToActiveBook() {
+    const books = getShelfBooks();
+    const targetBookId = uiState.mode === 'shelf'
+      ? (books[uiState.shelfIndex]?.id || 'all')
+      : state.activeListFilter;
+    if (targetBookId === 'all') {
+      state.primaryBookTheme = { ...state.theme };
+    } else {
+      const list = getListById(targetBookId);
+      if (list && list.showOnShelf) {
+        list.bookTheme = { ...state.theme };
+      }
+    }
+  }
+
   function getShelfBooks() {
+    const primaryTheme = state.primaryBookTheme || state.theme;
+    const extraBookIds = getExtraShelfBookIds();
     const extraBooks = state.lists
       .filter((l) => l.showOnShelf === true)
       .map((l) => ({
@@ -1462,6 +1525,8 @@
         name: l.name,
         color: l.color,
         spine: '#24211c',
+        isThemeBook: Boolean(l.bookTheme),
+        bookTheme: l.bookTheme || null,
         count: state.tasks.filter((t) => t.listId === l.id).length
       }));
     return [
@@ -1469,7 +1534,8 @@
         id: 'all',
         name: state.notebookName && state.notebookName !== 'All Lists' ? state.notebookName : 'My Notebook',
         isThemeBook: true,
-        count: state.tasks.length
+        bookTheme: primaryTheme,
+        count: state.tasks.filter((t) => !extraBookIds.has(t.listId)).length
       },
       ...extraBooks
     ];
@@ -1492,8 +1558,11 @@
     books.forEach((book, idx) => {
       const offset = idx - uiState.shelfIndex;
       const absOffset = Math.abs(offset);
+      const bookCover = book.bookTheme?.cover || state.theme.cover || 'crimson';
+      const pal = COVER_PALETTES[bookCover] || COVER_PALETTES.crimson;
+
       const card = document.createElement('div');
-      card.className = `shelf-book${book.isThemeBook ? ' is-user-book' : ''}${offset === 0 ? ' is-center' : ''}${uiState.justAddedShelfBookId === book.id ? ' dropping-in' : ''}`;
+      card.className = `shelf-book${book.isThemeBook ? ' is-user-book' : ''}${book.isThemeBook && pal.dark ? ' is-dark-cover' : ''}${offset === 0 ? ' is-center' : ''}${uiState.justAddedShelfBookId === book.id ? ' dropping-in' : ''}`;
       card.setAttribute('role', 'option');
       card.setAttribute('aria-selected', String(offset === 0));
 
@@ -1504,7 +1573,12 @@
       card.style.opacity = absOffset > 2 ? '0' : offset === 0 ? '1' : '0.78';
       card.style.pointerEvents = absOffset > 2 ? 'none' : 'auto';
       card.style.zIndex = String(10 - absOffset);
-      if (!book.isThemeBook && book.color) {
+      if (book.isThemeBook) {
+        card.style.setProperty('--binder-outer', pal.outer);
+        card.style.setProperty('--binder-inner', pal.inner);
+        card.style.setProperty('--binder-border', pal.border);
+        card.style.setProperty('--accent', pal.accent);
+      } else if (book.color) {
         card.style.background = book.color;
       }
 
@@ -1542,6 +1616,8 @@
         if (offset !== 0) {
           uiState.shelfIndex = idx;
           playPageFlipSound(offset > 0 ? 'next' : 'prev');
+          syncActiveThemeToBook(book.id);
+          saveState();
           renderShelf();
         } else {
           openBookFromShelf(book.id);
@@ -1562,6 +1638,7 @@
     if (uiState.isAnimatingBook) return;
     uiState.isAnimatingBook = true;
     state.activeListFilter = listId;
+    syncActiveThemeToBook(listId);
     saveState();
     playPageFlipSound('next');
 
@@ -1865,7 +1942,10 @@
   el.shelfPrevBtn.addEventListener('click', () => {
     if (uiState.shelfIndex > 0) {
       uiState.shelfIndex -= 1;
+      const books = getShelfBooks();
+      if (books[uiState.shelfIndex]) syncActiveThemeToBook(books[uiState.shelfIndex].id);
       playPageFlipSound('prev');
+      saveState();
       renderShelf();
     }
   });
@@ -1874,7 +1954,9 @@
     const books = getShelfBooks();
     if (uiState.shelfIndex < books.length - 1) {
       uiState.shelfIndex += 1;
+      if (books[uiState.shelfIndex]) syncActiveThemeToBook(books[uiState.shelfIndex].id);
       playPageFlipSound('next');
+      saveState();
       renderShelf();
     }
   });
@@ -1888,9 +1970,7 @@
   el.shelfThemeBtn.addEventListener('click', () => el.themeDialog.showModal());
 
   el.shelfNewListBtn.addEventListener('click', () => {
-    uiState.creatingShelfBook = true;
-    el.newListForm.classList.remove('hidden');
-    el.newListNameInput.focus();
+    openGuidedSetup('new-book');
   });
 
   el.openRailBtn.addEventListener('click', openMobileRail);
@@ -2060,14 +2140,17 @@
     const btn = e.target.closest('.cover-chip');
     if (!btn) return;
     state.theme.cover = btn.dataset.cover;
+    persistThemeToActiveBook();
     saveState();
     applyThemeAndAudio();
+    if (uiState.mode === 'shelf') renderShelf();
   });
 
   el.paperChoices.addEventListener('click', (e) => {
     const btn = e.target.closest('.paper-chip');
     if (!btn) return;
     state.theme.paper = btn.dataset.paper;
+    persistThemeToActiveBook();
     saveState();
     applyThemeAndAudio();
   });
@@ -2076,6 +2159,7 @@
     const btn = e.target.closest('.paper-chip');
     if (!btn) return;
     state.theme.font = btn.dataset.font;
+    persistThemeToActiveBook();
     saveState();
     applyThemeAndAudio();
   });
@@ -2084,6 +2168,7 @@
     const btn = e.target.closest('.paper-chip');
     if (!btn) return;
     state.theme.spine = btn.dataset.spine;
+    persistThemeToActiveBook();
     saveState();
     applyThemeAndAudio();
   });
@@ -2887,7 +2972,8 @@
     };
   }
 
-  async function tailorNotebookWithAI(notebookName, topicGoal) {
+  async function tailorNotebookWithAI(notebookName, topicGoal, options = {}) {
+    const { asNewBook = false, bookTheme = null } = options;
     let plan = null;
     if (getAiKey()) {
       try {
@@ -2926,6 +3012,54 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     }
 
     const now = Date.now();
+    const chosenTheme = bookTheme ? { ...bookTheme } : { ...state.theme };
+    const chosenPal = COVER_PALETTES[chosenTheme.cover] || COVER_PALETTES.crimson;
+
+    if (asNewBook) {
+      const newBookList = {
+        id: createId('list'),
+        name: notebookName.slice(0, 28),
+        topic: topicGoal,
+        color: chosenPal.accent,
+        showOnShelf: true,
+        bookTheme: chosenTheme,
+        createdAt: now
+      };
+      const addedTasks = plan.tasks.map((t, idx) =>
+        normalizeTask({
+          id: createId('task'),
+          listId: newBookList.id,
+          title: String(t.title || 'New Task').slice(0, 140),
+          note: String(t.note || '').slice(0, 240),
+          steps: Array.isArray(t.steps)
+            ? t.steps.slice(0, 5).map((s) => ({ id: createId('step'), text: String(s), done: false }))
+            : [],
+          priority: ['high', 'medium', 'low'].includes(t.priority) ? t.priority : 'medium',
+          dueDate: t.dueDate || (idx === 0 ? toLocalISODate() : addDaysISO(idx)),
+          completed: false,
+          createdAt: now - (10000 - idx * 1000),
+          journal: String(t.journal || ''),
+          journalUpdatedAt: t.journal ? now : null,
+          promptIndex: idx % PROMPTS.length,
+          customPrompt: t.quoteText
+            ? { title: String(t.quoteTitle || 'Tailored Focus'), text: String(t.quoteText) }
+            : null,
+          sticker: typeof t.sticker === 'string' ? t.sticker : ''
+        })
+      );
+      if (!state.primaryBookTheme && uiState.savedThemeBackup) {
+        state.primaryBookTheme = { ...uiState.savedThemeBackup };
+      }
+      state.onboarded = true;
+      state.lists.push(newBookList);
+      state.tasks.push(...addedTasks);
+      state.activeListFilter = newBookList.id;
+      state.currentTaskId = addedTasks[0]?.id || state.currentTaskId;
+      uiState.justAddedShelfBookId = newBookList.id;
+      saveState();
+      return newBookList.id;
+    }
+
     const createdLists = plan.lists.slice(0, 5).map((l, idx) => ({
       id: createId('list'),
       name: String(l.name || `List ${idx + 1}`).slice(0, 28),
@@ -2959,12 +3093,14 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
 
     state.notebookName = notebookName;
     state.notebookTopic = topicGoal;
+    state.primaryBookTheme = chosenTheme;
     state.onboarded = true;
     state.lists = createdLists;
     state.tasks = createdTasks;
     state.activeListFilter = 'all';
     state.currentTaskId = createdTasks[0]?.id || null;
     saveState();
+    return 'all';
   }
 
   // =========================================================================
@@ -3030,29 +3166,37 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     }, delay);
   }
 
-  function showAuthLanding(startStage = 'signin') {
+  function showAuthLanding(startStage = 'signin', wizardMode = 'onboarding') {
     closeHeroBookPreview();
+    uiState.wizardMode = wizardMode;
     el.authLanding.classList.remove('hidden', 'fading-out', 'book-gliding-center');
     el.landingAuthError.classList.add('hidden');
     el.landingAuthCard.classList.toggle('hidden', startStage !== 'signin');
     el.onboardNameCard.classList.toggle('hidden', startStage !== 'name');
     el.onboardCustomCard.classList.toggle('hidden', startStage !== 'custom');
 
-    el.heroBookTitle.textContent = state.notebookName && state.notebookName !== 'All Lists'
+    const isNewBook = wizardMode === 'new-book';
+    el.skipOnboardBtn.textContent = isNewBook ? 'Cancel' : 'Skip Setup';
+
+    el.heroBookTitle.textContent = !isNewBook && state.notebookName && state.notebookName !== 'All Lists'
       ? state.notebookName
       : 'Folio';
-    el.heroBookSub.textContent = state.notebookTopic || 'Tasks & Journal';
+    el.heroBookSub.textContent = !isNewBook && state.notebookTopic ? state.notebookTopic : 'Tasks & Journal';
 
     if (startStage === 'name') {
-      el.onboardNameInput.value = state.notebookName !== 'All Lists' ? state.notebookName : '';
-      el.onboardTopicInput.value = state.notebookTopic || '';
+      el.onboardNameInput.value = !isNewBook && state.notebookName !== 'All Lists' ? state.notebookName : '';
+      el.onboardTopicInput.value = !isNewBook ? (state.notebookTopic || '') : '';
       setTimeout(() => el.onboardNameInput.focus(), 60);
     }
     applyThemeAndAudio();
   }
 
-  function openGuidedSetup() {
-    showAuthLanding('name');
+  function openGuidedSetup(mode = 'onboarding') {
+    uiState.savedThemeBackup = { ...state.theme };
+    if (mode === 'new-book' && !state.primaryBookTheme) {
+      state.primaryBookTheme = { ...state.theme };
+    }
+    showAuthLanding('name', mode);
   }
 
   function transitionAfterSignIn(runOnboarding) {
@@ -3192,8 +3336,14 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
   });
 
   el.skipOnboardBtn.addEventListener('click', () => {
-    state.onboarded = true;
-    saveState();
+    if (uiState.wizardMode === 'new-book' && uiState.savedThemeBackup) {
+      state.theme = { ...uiState.savedThemeBackup };
+      uiState.wizardMode = 'onboarding';
+      saveState();
+    } else {
+      state.onboarded = true;
+      saveState();
+    }
     el.authLanding.classList.add('fading-out');
     renderAll();
     setTimeout(() => {
@@ -3259,15 +3409,19 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     closeHeroBookPreview();
     const title = el.onboardNameInput.value.trim() || 'My Notebook';
     const topic = el.onboardTopicInput.value.trim();
+    const asNewBook = uiState.wizardMode === 'new-book';
+    uiState.wizardMode = 'onboarding';
 
     el.tailorFinishBtn.disabled = true;
     el.tailorFinishBtn.textContent = 'Tailoring…';
-    await tailorNotebookWithAI(title, topic);
+    const createdBookId = await tailorNotebookWithAI(title, topic, { asNewBook, bookTheme: { ...state.theme } });
     el.tailorFinishBtn.disabled = false;
     el.tailorFinishBtn.textContent = 'Tailor & Open ✨';
 
     uiState.mode = 'shelf';
-    uiState.shelfIndex = 0;
+    const books = getShelfBooks();
+    const foundIdx = books.findIndex((b) => b.id === createdBookId);
+    uiState.shelfIndex = foundIdx >= 0 ? foundIdx : 0;
     renderAll();
 
     el.authLanding.classList.add('book-gliding-center');

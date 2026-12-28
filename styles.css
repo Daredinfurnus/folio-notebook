@@ -1156,12 +1156,7 @@ body[data-cover='poet'] .shelf-header {
   color: #1c1917;
 }
 
-body[data-cover='charcoal'] .shelf-book.is-user-book .shelf-book-face,
-body[data-cover='archivist'] .shelf-book.is-user-book .shelf-book-face,
-body[data-cover='driedrose'] .shelf-book.is-user-book .shelf-book-face,
-body[data-cover='cobalt'] .shelf-book.is-user-book .shelf-book-face,
-body[data-cover='terracotta'] .shelf-book.is-user-book .shelf-book-face,
-body[data-cover='espresso'] .shelf-book.is-user-book .shelf-book-face {
+.shelf-book.is-user-book.is-dark-cover .shelf-book-face {
   color: #f8f5ef;
 }
 
