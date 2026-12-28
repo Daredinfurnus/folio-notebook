@@ -490,7 +490,6 @@
     onboardPaperGroup: document.getElementById('onboardPaperGroup'),
     onboardPaperSelect: document.getElementById('onboardPaperSelect'),
     onboardFontSelect: document.getElementById('onboardFontSelect'),
-    onboardAiKeyInput: document.getElementById('onboardAiKeyInput'),
     onboardBackBtn: document.getElementById('onboardBackBtn'),
     tailorFinishBtn: document.getElementById('tailorFinishBtn'),
 
@@ -551,11 +550,6 @@
     aiTailorQuoteBtn: document.getElementById('aiTailorQuoteBtn'),
     aiCoachJournalBtn: document.getElementById('aiCoachJournalBtn'),
     aiSetupWizardBtn: document.getElementById('aiSetupWizardBtn'),
-    aiConfigureKeyBtn: document.getElementById('aiConfigureKeyBtn'),
-    aiKeyDialog: document.getElementById('aiKeyDialog'),
-    aiKeyForm: document.getElementById('aiKeyForm'),
-    aiKeyModalInput: document.getElementById('aiKeyModalInput'),
-    clearAiKeyBtn: document.getElementById('clearAiKeyBtn'),
     moreMenuBtn: document.getElementById('moreMenuBtn'),
     morePopover: document.getElementById('morePopover'),
     soundToggleBtn: document.getElementById('soundToggleBtn'),
@@ -3145,7 +3139,6 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     el.onboardCustomCard.classList.remove('hidden');
     el.onboardPaperSelect.value = state.theme.paper || 'ruled';
     el.onboardFontSelect.value = state.theme.font || 'serif';
-    el.onboardAiKeyInput.value = getAiKey();
     syncHeroBookPreview();
     applyThemeAndAudio();
   });
@@ -3195,8 +3188,6 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     closeHeroBookPreview();
     const title = el.onboardNameInput.value.trim() || 'My Notebook';
     const topic = el.onboardTopicInput.value.trim();
-    const keyVal = el.onboardAiKeyInput.value.trim();
-    if (keyVal) setAiKey(keyVal);
 
     el.tailorFinishBtn.disabled = true;
     el.tailorFinishBtn.textContent = 'Tailoring…';
@@ -3319,26 +3310,6 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
   el.aiSetupWizardBtn.addEventListener('click', () => {
     el.aiAssistPopover.classList.add('hidden');
     openGuidedSetup();
-  });
-
-  el.aiConfigureKeyBtn.addEventListener('click', () => {
-    el.aiAssistPopover.classList.add('hidden');
-    el.aiKeyModalInput.value = getAiKey();
-    el.aiKeyDialog.showModal();
-  });
-
-  el.aiKeyForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    setAiKey(el.aiKeyModalInput.value);
-    el.aiKeyDialog.close();
-    showToast(getAiKey() ? 'Gemini API key saved locally.' : 'Using built-in smart AI.');
-  });
-
-  el.clearAiKeyBtn.addEventListener('click', () => {
-    setAiKey('');
-    el.aiKeyModalInput.value = '';
-    el.aiKeyDialog.close();
-    showToast('API key cleared (using built-in AI).');
   });
 
   document.addEventListener('click', () => {
