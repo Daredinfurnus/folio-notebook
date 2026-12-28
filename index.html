@@ -6,10 +6,147 @@
   <title>Folio — Ring-Bound Task &amp; Journal Notebook</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body data-cover="crimson" data-paper="ruled">
+<body data-cover="crimson" data-paper="ruled" data-font="serif" data-spine="classic">
+  <!-- Full-Screen Split Sign-In & Guided Onboarding Overlay -->
+  <section class="auth-landing" id="authLanding" aria-label="Welcome and Sign In">
+    <div class="auth-landing-inner" id="authLandingInner">
+      <!-- Left 3D Hero Book (stays on left during Sign In, glides to center after Sign In) -->
+      <div class="auth-book-stage" id="authBookStage">
+        <div class="hero-book" id="authHeroBook">
+          <div class="shelf-book-spine hero-book-spine" id="heroBookSpine"></div>
+          <div class="shelf-book-face hero-book-face">
+            <div class="shelf-book-motif"></div>
+            <div>
+              <div class="hero-book-kicker">Personal Notebook</div>
+              <div class="shelf-book-name" id="heroBookTitle">Folio</div>
+              <div class="shelf-book-meta" id="heroBookSub">Tasks &amp; Journal</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Panel: Sign-In -> Name Notebook -> Customize & AI Tailor -->
+      <div class="auth-right-panel" id="authRightPanel">
+        <!-- Phase 1: Sign In / Create Account -->
+        <div class="onboarding-card" id="landingAuthCard">
+          <div class="onboard-brand-row">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+                <path d="M9 8h6"/><path d="M9 12h4"/>
+              </svg>
+            </span>
+            <span class="brand-name">Folio</span>
+          </div>
+          <h1 class="onboard-heading">Open your notebook.</h1>
+          <p class="onboard-sub">Sign in to keep your personal tasks, checklists, and daily journal pages.</p>
+
+          <div class="sync-status-banner hidden" id="landingAuthError"></div>
+
+          <div class="auth-tabs" role="tablist">
+            <button type="button" class="auth-tab active" id="landingTabSignIn" role="tab" aria-selected="true">Sign In</button>
+            <button type="button" class="auth-tab" id="landingTabSignUp" role="tab" aria-selected="false">Create Account</button>
+          </div>
+
+          <form id="landingAuthForm">
+            <label class="dialog-label hidden" id="landingNameField">
+              <span>Your Name</span>
+              <input type="text" id="landingNameInput" class="dialog-input" placeholder="e.g., Priyanshu" maxlength="32">
+            </label>
+            <label class="dialog-label">
+              <span>Email</span>
+              <input type="email" id="landingEmailInput" class="dialog-input" placeholder="you@example.com" required>
+            </label>
+            <label class="dialog-label">
+              <span>Password</span>
+              <input type="password" id="landingPasswordInput" class="dialog-input" placeholder="At least 4 characters" minlength="4" required>
+            </label>
+            <button type="submit" class="btn-ink btn-full" id="landingAuthSubmitBtn">Sign In</button>
+          </form>
+
+          <div class="onboard-footer-links">
+            <button type="button" class="btn-link-muted" id="continueGuestBtn">Continue as Guest →</button>
+          </div>
+        </div>
+
+        <!-- Phase 2: Name Your Journal / To-Do List -->
+        <div class="onboarding-card hidden" id="onboardNameCard">
+          <div class="onboard-step-tag">Step 1 of 2 · Name Notebook</div>
+          <h2 class="onboard-heading">Name your journal &amp; to-do list</h2>
+          <p class="onboard-sub">Give this notebook a focus or topic—AI will tailor your lists, starter pages, and quotes around it.</p>
+
+          <form id="onboardNameForm">
+            <label class="dialog-label">
+              <span>Notebook Title</span>
+              <input type="text" id="onboardNameInput" class="dialog-input" placeholder="e.g., Exam Prep, Startup Sprint, Daily Calm" maxlength="36" required>
+            </label>
+            <label class="dialog-label">
+              <span>What is your goal or focus? (Optional)</span>
+              <input type="text" id="onboardTopicInput" class="dialog-input" placeholder="e.g., Stay consistent with study blocks and daily notes" maxlength="120">
+            </label>
+
+            <div class="topic-chip-row" id="topicChips">
+              <button type="button" class="topic-chip" data-name="Exam & Study Planner" data-topic="Organize lectures, problem sets, and revision notes">Study &amp; Exams</button>
+              <button type="button" class="topic-chip" data-name="Fitness & Habit Log" data-topic="Track workouts, meals, sleep, and daily energy">Fitness &amp; Habits</button>
+              <button type="button" class="topic-chip" data-name="Project & Career Sprint" data-topic="Ship milestones, tasks, and weekly reflections">Work &amp; Projects</button>
+              <button type="button" class="topic-chip" data-name="Creative Sketchbook" data-topic="Capture ideas, drafts, reading notes, and sparks">Creative Journal</button>
+            </div>
+
+            <div class="dialog-actions">
+              <button type="button" class="btn-ghost-sm" id="skipOnboardBtn">Skip Setup</button>
+              <button type="submit" class="btn-ink btn-sm">Next: Customize →</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Phase 3: Customize Look + AI Key & Tailor -->
+        <div class="onboarding-card hidden" id="onboardCustomCard">
+          <div class="onboard-step-tag">Step 2 of 2 · Customize &amp; AI Tailor</div>
+          <h2 class="onboard-heading">Make it yours</h2>
+
+          <div class="theme-group">
+            <div class="section-caption">Cover &amp; Accent</div>
+            <div class="cover-choices compact-choices" id="onboardCoverChoices"></div>
+          </div>
+
+          <div class="theme-group">
+            <div class="section-caption">Paper &amp; Ink Font</div>
+            <div class="onboard-select-row">
+              <select id="onboardPaperSelect" class="dialog-input" aria-label="Paper style">
+                <option value="ruled">Ruled Lines</option>
+                <option value="french">French Margin Ruled</option>
+                <option value="dots">Dot Grid</option>
+                <option value="grid">Graph Grid</option>
+                <option value="parchment">Warm Parchment</option>
+                <option value="blank">Blank Cream</option>
+                <option value="evening">Evening Ink (Dark)</option>
+              </select>
+              <select id="onboardFontSelect" class="dialog-input" aria-label="Ink font">
+                <option value="serif">Editorial Serif</option>
+                <option value="sans">Modern Sans</option>
+                <option value="mono">Typewriter Mono</option>
+                <option value="handwritten">Handwritten Script</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="dialog-label">
+            <span>Gemini API Key (Optional — leave blank for built-in smart AI)</span>
+            <input type="password" id="onboardAiKeyInput" class="dialog-input" placeholder="AIza... (stored only in your browser)">
+          </label>
+
+          <div class="dialog-actions">
+            <button type="button" class="btn-ghost-sm" id="onboardBackBtn">← Back</button>
+            <button type="button" class="btn-ink btn-sm" id="tailorFinishBtn">Tailor &amp; Open ✨</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <div class="app-shell">
     <!-- Minimal Theme-Matched Top Bar -->
     <header class="top-bar">
@@ -383,6 +520,7 @@
                 <div class="attachment-controls">
                   <span class="section-caption">Page Journal</span>
                   <div class="attach-btns">
+                    <button type="button" class="btn-chip-sm" id="aiAssistBtn" title="AI writing & task assistant">✨ AI</button>
                     <button type="button" class="btn-chip-sm" id="uploadPhotoBtn" title="Upload or paste an image (Ctrl+V)">+ Photo</button>
                     <input type="file" id="photoFileInput" accept="image/*" hidden>
                     <button type="button" class="btn-chip-sm" id="toggleStickerPickerBtn" title="Add a stamp sticker">+ Sticker</button>
@@ -391,6 +529,16 @@
                       <button type="button" class="sticker-clear-btn" id="clearStickerBtn" aria-label="Remove sticker">&times;</button>
                     </span>
                   </div>
+                </div>
+
+                <!-- In-Page AI Assist Popover -->
+                <div class="ai-popover hidden" id="aiAssistPopover" role="menu" aria-label="AI assistant actions">
+                  <button type="button" class="popover-menu-item" id="aiBreakStepsBtn">✨ Break task into steps</button>
+                  <button type="button" class="popover-menu-item" id="aiTailorQuoteBtn">✨ Generate quote for task</button>
+                  <button type="button" class="popover-menu-item" id="aiCoachJournalBtn">✨ Coach my journal note</button>
+                  <div class="popover-divider"></div>
+                  <button type="button" class="popover-menu-item" id="aiSetupWizardBtn">New Guided Setup…</button>
+                  <button type="button" class="popover-menu-item" id="aiConfigureKeyBtn">Set Gemini API Key…</button>
                 </div>
 
                 <!-- Sticker Picker Popover -->
@@ -534,13 +682,13 @@
       <h3 id="themeDialogTitle" class="dialog-title">Customize Notebook</h3>
 
       <div class="theme-group">
-        <div class="section-caption">Binder Cover &amp; Accent Palette (12)</div>
+        <div class="section-caption">Binder Cover &amp; Accent Palette (18)</div>
         <div class="cover-choices" id="coverChoices">
           <button type="button" class="cover-chip" data-cover="crimson"><span class="cover-swatch" style="background:linear-gradient(135deg,#eb2939 50%,#f8f6f2 50%)"></span>Crimson Editorial</button>
           <button type="button" class="cover-chip" data-cover="sky"><span class="cover-swatch" style="background:#b8ddfb"></span>Sky Blue</button>
           <button type="button" class="cover-chip" data-cover="sage"><span class="cover-swatch" style="background:#bdd9c2"></span>Sage Linen</button>
           <button type="button" class="cover-chip" data-cover="leather"><span class="cover-swatch" style="background:#d5ae86"></span>Warm Leather</button>
-          <button type="button" class="cover-chip" data-cover="rose"><span class="cover-swatch" style="background:#efc8d0"></span>Blush Rose</button>
+          <button type="button" class="cover-swatch-chip cover-chip" data-cover="rose"><span class="cover-swatch" style="background:#efc8d0"></span>Blush Rose</button>
           <button type="button" class="cover-chip" data-cover="charcoal"><span class="cover-swatch" style="background:#464d57"></span>Charcoal Noir</button>
           <button type="button" class="cover-chip" data-cover="linen"><span class="cover-swatch" style="background:linear-gradient(135deg,#e6ded4 50%,#6b625b 50%)"></span>Quiet Linen</button>
           <button type="button" class="cover-chip" data-cover="archivist"><span class="cover-swatch" style="background:linear-gradient(135deg,#636b5e 50%,#c4a47c 50%)"></span>Archivist Olive</button>
@@ -548,13 +696,20 @@
           <button type="button" class="cover-chip" data-cover="driedrose"><span class="cover-swatch" style="background:linear-gradient(135deg,#c49e96 50%,#3d2c2a 50%)"></span>Dried Rose Ledger</button>
           <button type="button" class="cover-chip" data-cover="botanical"><span class="cover-swatch" style="background:linear-gradient(135deg,#d8dcd6 50%,#606c38 50%)"></span>Gothic Botanical</button>
           <button type="button" class="cover-chip" data-cover="poet"><span class="cover-swatch" style="background:linear-gradient(135deg,#9db4ce 50%,#4a3b32 50%)"></span>Poet's Corner</button>
+          <button type="button" class="cover-chip" data-cover="cobalt"><span class="cover-swatch" style="background:linear-gradient(135deg,#1d3557 50%,#e63946 50%)"></span>Midnight Cobalt</button>
+          <button type="button" class="cover-chip" data-cover="matcha"><span class="cover-swatch" style="background:linear-gradient(135deg,#cfe1b9 50%,#718355 50%)"></span>Matcha Cream</button>
+          <button type="button" class="cover-chip" data-cover="terracotta"><span class="cover-swatch" style="background:linear-gradient(135deg,#e07a5f 50%,#3d405b 50%)"></span>Terracotta Sun</button>
+          <button type="button" class="cover-chip" data-cover="lavender"><span class="cover-swatch" style="background:linear-gradient(135deg,#d8ccf0 50%,#5e4b8b 50%)"></span>Lavender Mist</button>
+          <button type="button" class="cover-chip" data-cover="espresso"><span class="cover-swatch" style="background:linear-gradient(135deg,#3b2820 50%,#d4af37 50%)"></span>Espresso Gold</button>
+          <button type="button" class="cover-chip" data-cover="nordic"><span class="cover-swatch" style="background:linear-gradient(135deg,#dde7ee 50%,#2b4c65 50%)"></span>Nordic Frost</button>
         </div>
       </div>
 
       <div class="theme-group">
-        <div class="section-caption">Paper Style (6)</div>
+        <div class="section-caption">Paper Style (7)</div>
         <div class="paper-choices" id="paperChoices">
           <button type="button" class="paper-chip" data-paper="ruled">Ruled Lines</button>
+          <button type="button" class="paper-chip" data-paper="french">French Margin</button>
           <button type="button" class="paper-chip" data-paper="dots">Dot Grid</button>
           <button type="button" class="paper-chip" data-paper="grid">Graph Grid</button>
           <button type="button" class="paper-chip" data-paper="parchment">Warm Parchment</button>
@@ -563,10 +718,48 @@
         </div>
       </div>
 
+      <div class="theme-group">
+        <div class="section-caption">Ink Typography (4)</div>
+        <div class="paper-choices" id="fontChoices">
+          <button type="button" class="paper-chip" data-font="serif">Editorial Serif</button>
+          <button type="button" class="paper-chip" data-font="sans">Modern Sans</button>
+          <button type="button" class="paper-chip" data-font="mono">Typewriter Mono</button>
+          <button type="button" class="paper-chip" data-font="handwritten">Handwritten</button>
+        </div>
+      </div>
+
+      <div class="theme-group">
+        <div class="section-caption">Binding &amp; Spine Finish (3)</div>
+        <div class="paper-choices" id="spineChoices">
+          <button type="button" class="paper-chip" data-spine="classic">Classic Contrast</button>
+          <button type="button" class="paper-chip" data-spine="tonal">Tone-on-Tone</button>
+          <button type="button" class="paper-chip" data-spine="gold">Gold Foil Trim</button>
+        </div>
+      </div>
+
       <div class="dialog-actions">
+        <button type="button" class="btn-ghost-sm" id="reopenSetupBtn">Guided AI Setup…</button>
         <button type="button" class="btn-ink btn-sm" id="closeThemeDialogBtn">Done</button>
       </div>
     </div>
+  </dialog>
+
+  <!-- Gemini AI API Key Settings Dialog -->
+  <dialog class="ink-dialog" id="aiKeyDialog" aria-labelledby="aiKeyDialogTitle">
+    <form method="dialog" class="dialog-form" id="aiKeyForm">
+      <h3 id="aiKeyDialogTitle" class="dialog-title">AI Integration Settings</h3>
+      <p class="dialog-sub">
+        Paste a Gemini API key to generate live tailored notebooks, action steps, and reflections. Leave empty to use Folio's built-in smart tailoring offline.
+      </p>
+      <label class="dialog-label">
+        <span>Gemini API Key</span>
+        <input type="password" id="aiKeyModalInput" class="dialog-input" placeholder="AIza...">
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="btn-ghost-sm" id="clearAiKeyBtn">Clear Key</button>
+        <button type="submit" class="btn-ink btn-sm">Save</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- Account, Login & Cloud Sync Dialog -->

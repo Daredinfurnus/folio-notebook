@@ -4,6 +4,7 @@
   const STORAGE_KEY = 'notebook_todo_v1';
   const ACCOUNTS_KEY = 'folio_accounts_v1';
   const CLOUD_STORAGE_KEY = 'folio_cloud_v1';
+  const AI_KEY_STORAGE = 'folio_ai_key_v1';
   const DB_NAME = 'folio_media_v1';
   const DB_STORE = 'photos';
   const MOODS = ['☀️', '🌤️', '🌧️', '🌙', '☕', '✨'];
@@ -225,6 +226,7 @@
       location: typeof task.location === 'string' ? task.location : '',
       moodIndex: Number.isInteger(task.moodIndex) ? task.moodIndex : 0,
       promptIndex: Number.isInteger(task.promptIndex) ? task.promptIndex : 0,
+      customPrompt: task.customPrompt && typeof task.customPrompt.text === 'string' ? task.customPrompt : null,
       promptLiked: Boolean(task.promptLiked),
       sticker: typeof task.sticker === 'string' ? task.sticker : '',
       photoId: typeof task.photoId === 'string' ? task.photoId : '',
@@ -241,6 +243,9 @@
     const firstTaskId = createId('task');
 
     return {
+      notebookName: 'All Lists',
+      notebookTopic: '',
+      onboarded: false,
       activeListFilter: 'all',
       currentTaskId: firstTaskId,
       activityDates: [today],
@@ -393,6 +398,9 @@
       }
       const isUpgradedTheme = parsed.themeVersion >= 2;
       return {
+        notebookName: typeof parsed.notebookName === 'string' ? parsed.notebookName : 'All Lists',
+        notebookTopic: typeof parsed.notebookTopic === 'string' ? parsed.notebookTopic : '',
+        onboarded: Boolean(parsed.onboarded),
         activeListFilter: typeof parsed.activeListFilter === 'string' ? parsed.activeListFilter : 'all',
         currentTaskId: parsed.currentTaskId || (tasks[0]?.id ?? null),
         activityDates: Array.isArray(parsed.activityDates) ? parsed.activityDates : [toLocalISODate()],
@@ -401,7 +409,9 @@
         themeVersion: 2,
         theme: {
           cover: isUpgradedTheme ? (parsed.theme?.cover || 'crimson') : 'crimson',
-          paper: parsed.theme?.paper || 'ruled'
+          paper: parsed.theme?.paper || 'ruled',
+          font: parsed.theme?.font || 'serif',
+          spine: parsed.theme?.spine || 'classic'
         },
         lists: parsed.lists,
         tasks
@@ -448,6 +458,37 @@
   let photoRenderToken = 0;
 
   const el = {
+    authLanding: document.getElementById('authLanding'),
+    authHeroBook: document.getElementById('authHeroBook'),
+    heroBookTitle: document.getElementById('heroBookTitle'),
+    heroBookSub: document.getElementById('heroBookSub'),
+    landingAuthCard: document.getElementById('landingAuthCard'),
+    landingAuthError: document.getElementById('landingAuthError'),
+    landingTabSignIn: document.getElementById('landingTabSignIn'),
+    landingTabSignUp: document.getElementById('landingTabSignUp'),
+    landingAuthForm: document.getElementById('landingAuthForm'),
+    landingNameField: document.getElementById('landingNameField'),
+    landingNameInput: document.getElementById('landingNameInput'),
+    landingEmailInput: document.getElementById('landingEmailInput'),
+    landingPasswordInput: document.getElementById('landingPasswordInput'),
+    landingAuthSubmitBtn: document.getElementById('landingAuthSubmitBtn'),
+    continueGuestBtn: document.getElementById('continueGuestBtn'),
+
+    onboardNameCard: document.getElementById('onboardNameCard'),
+    onboardNameForm: document.getElementById('onboardNameForm'),
+    onboardNameInput: document.getElementById('onboardNameInput'),
+    onboardTopicInput: document.getElementById('onboardTopicInput'),
+    topicChips: document.getElementById('topicChips'),
+    skipOnboardBtn: document.getElementById('skipOnboardBtn'),
+
+    onboardCustomCard: document.getElementById('onboardCustomCard'),
+    onboardCoverChoices: document.getElementById('onboardCoverChoices'),
+    onboardPaperSelect: document.getElementById('onboardPaperSelect'),
+    onboardFontSelect: document.getElementById('onboardFontSelect'),
+    onboardAiKeyInput: document.getElementById('onboardAiKeyInput'),
+    onboardBackBtn: document.getElementById('onboardBackBtn'),
+    tailorFinishBtn: document.getElementById('tailorFinishBtn'),
+
     modeShelfBtn: document.getElementById('modeShelfBtn'),
     modeNotebookBtn: document.getElementById('modeNotebookBtn'),
     modeCalendarBtn: document.getElementById('modeCalendarBtn'),
@@ -496,6 +537,20 @@
     accountAvatar: document.getElementById('accountAvatar'),
     accountLabel: document.getElementById('accountLabel'),
     themeBtn: document.getElementById('themeBtn'),
+    fontChoices: document.getElementById('fontChoices'),
+    spineChoices: document.getElementById('spineChoices'),
+    reopenSetupBtn: document.getElementById('reopenSetupBtn'),
+    aiAssistBtn: document.getElementById('aiAssistBtn'),
+    aiAssistPopover: document.getElementById('aiAssistPopover'),
+    aiBreakStepsBtn: document.getElementById('aiBreakStepsBtn'),
+    aiTailorQuoteBtn: document.getElementById('aiTailorQuoteBtn'),
+    aiCoachJournalBtn: document.getElementById('aiCoachJournalBtn'),
+    aiSetupWizardBtn: document.getElementById('aiSetupWizardBtn'),
+    aiConfigureKeyBtn: document.getElementById('aiConfigureKeyBtn'),
+    aiKeyDialog: document.getElementById('aiKeyDialog'),
+    aiKeyForm: document.getElementById('aiKeyForm'),
+    aiKeyModalInput: document.getElementById('aiKeyModalInput'),
+    clearAiKeyBtn: document.getElementById('clearAiKeyBtn'),
     moreMenuBtn: document.getElementById('moreMenuBtn'),
     morePopover: document.getElementById('morePopover'),
     soundToggleBtn: document.getElementById('soundToggleBtn'),
@@ -875,14 +930,25 @@
   }
 
   function applyThemeAndAudio() {
-    document.body.dataset.cover = state.theme.cover;
-    document.body.dataset.paper = state.theme.paper;
+    document.body.dataset.cover = state.theme.cover || 'crimson';
+    document.body.dataset.paper = state.theme.paper || 'ruled';
+    document.body.dataset.font = state.theme.font || 'serif';
+    document.body.dataset.spine = state.theme.spine || 'classic';
 
     el.coverChoices.querySelectorAll('.cover-chip').forEach((btn) => {
       btn.classList.toggle('selected', btn.dataset.cover === state.theme.cover);
     });
+    el.onboardCoverChoices.querySelectorAll('.cover-chip').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.cover === state.theme.cover);
+    });
     el.paperChoices.querySelectorAll('.paper-chip').forEach((btn) => {
       btn.classList.toggle('selected', btn.dataset.paper === state.theme.paper);
+    });
+    el.fontChoices.querySelectorAll('.paper-chip').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.font === (state.theme.font || 'serif'));
+    });
+    el.spineChoices.querySelectorAll('.paper-chip').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.spine === (state.theme.spine || 'classic'));
     });
 
     el.soundStatusLabel.textContent = state.soundEnabled ? 'On' : 'Muted';
@@ -1211,7 +1277,7 @@
     el.taskNoteInput.value = task.note;
     renderSubChecklist(task);
 
-    const prompt = PROMPTS[task.promptIndex % PROMPTS.length];
+    const prompt = task.customPrompt || PROMPTS[task.promptIndex % PROMPTS.length];
     el.promptTitle.textContent = prompt.title;
     el.promptText.textContent = prompt.text;
     el.likePromptBtn.classList.toggle('liked', Boolean(task.promptLiked));
@@ -1365,7 +1431,7 @@
     return [
       {
         id: 'all',
-        name: 'All Lists',
+        name: state.notebookName || 'All Lists',
         color: '#eb2939',
         spine: '#b81d2a',
         count: state.tasks.length
@@ -1947,6 +2013,27 @@
     applyThemeAndAudio();
   });
 
+  el.fontChoices.addEventListener('click', (e) => {
+    const btn = e.target.closest('.paper-chip');
+    if (!btn) return;
+    state.theme.font = btn.dataset.font;
+    saveState();
+    applyThemeAndAudio();
+  });
+
+  el.spineChoices.addEventListener('click', (e) => {
+    const btn = e.target.closest('.paper-chip');
+    if (!btn) return;
+    state.theme.spine = btn.dataset.spine;
+    saveState();
+    applyThemeAndAudio();
+  });
+
+  el.reopenSetupBtn.addEventListener('click', () => {
+    el.themeDialog.close();
+    openGuidedSetup();
+  });
+
   el.soundToggleBtn.addEventListener('click', () => {
     state.soundEnabled = !state.soundEnabled;
     saveState();
@@ -2069,6 +2156,7 @@
   el.nextPromptBtn.addEventListener('click', () => {
     const { task } = getCurrentTaskAndIndex();
     if (!task) return;
+    task.customPrompt = null;
     task.promptIndex = pickUnusedPromptIndex(state.tasks, task.promptIndex);
     saveState();
     const prompt = PROMPTS[task.promptIndex];
@@ -2087,7 +2175,7 @@
   el.copyPromptBtn.addEventListener('click', () => {
     const { task } = getCurrentTaskAndIndex();
     if (!task) return;
-    const prompt = PROMPTS[task.promptIndex % PROMPTS.length];
+    const prompt = task.customPrompt || PROMPTS[task.promptIndex % PROMPTS.length];
     const prefix = task.journal.trim() ? `${task.journal.trimEnd()}\n\n` : '';
     task.journal = `${prefix}${prompt.text}\n`;
     task.journalUpdatedAt = Date.now();
@@ -2379,13 +2467,15 @@
 
   el.localSignOutBtn.addEventListener('click', () => {
     accounts.currentUserId = null;
+    sessionStorage.removeItem('folio_guest_session');
     saveAccounts();
     state = loadState(STORAGE_KEY);
     uiState.mode = 'shelf';
     uiState.shelfIndex = 0;
     el.syncDialog.close();
     renderAll();
-    showToast('Signed out to Guest notebook.');
+    showAuthLanding('signin');
+    showToast('Signed out.');
   });
 
   el.sbSignUpBtn.addEventListener('click', async () => {
@@ -2493,5 +2583,694 @@
     }
   });
 
+  // =========================================================================
+  // AI Tailoring Engine (Live Gemini API + Smart Local Topic Fallback)
+  // =========================================================================
+  function getAiKey() {
+    try {
+      return localStorage.getItem(AI_KEY_STORAGE) || '';
+    } catch {
+      return '';
+    }
+  }
+
+  function setAiKey(key) {
+    try {
+      const cleaned = (key || '').trim();
+      if (cleaned) localStorage.setItem(AI_KEY_STORAGE, cleaned);
+      else localStorage.removeItem(AI_KEY_STORAGE);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function callGeminiJSON(promptText) {
+    const key = getAiKey();
+    if (!key) return null;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.7 }
+      })
+    });
+    if (!res.ok) throw new Error('Gemini API error');
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    return JSON.parse(rawText);
+  }
+
+  function generateSmartLocalPlan(notebookName, topicGoal) {
+    const combined = `${notebookName} ${topicGoal}`.toLowerCase();
+    const today = toLocalISODate();
+
+    if (/(study|exam|class|school|college|course|learn|physics|math|code|read)/i.test(combined)) {
+      return {
+        lists: [
+          { name: 'Lectures & Notes', color: '#355c7d' },
+          { name: 'Practice & Labs', color: '#b84a39' },
+          { name: 'Revision', color: '#3b6e52' }
+        ],
+        tasks: [
+          {
+            listIdx: 0,
+            title: `Map core syllabus for ${notebookName}`,
+            note: topicGoal || 'Highlight high-weight chapters and key formulas.',
+            priority: 'high',
+            dueDate: today,
+            steps: ['List main modules & deadlines', 'Gather textbook & lecture slides', 'Pick first 25-minute study block'],
+            quoteTitle: 'Study Clarity',
+            quoteText: `Mastery in ${notebookName} grows from small daily sessions, not last-minute marathons.`,
+            journal: `Starting ${notebookName} today. Focusing on understanding concepts step by step rather than rushing.`,
+            sticker: '📚 Deep Focus'
+          },
+          {
+            listIdx: 1,
+            title: 'Solve active recall problem set',
+            note: 'Work through examples without peeking at solutions first.',
+            priority: 'high',
+            dueDate: addDaysISO(1),
+            steps: ['Attempt 5 practice problems', 'Mark any tricky concepts', 'Write a 2-line summary of mistakes'],
+            quoteTitle: 'Active Practice',
+            quoteText: 'Struggling through one problem teaches more than rereading ten pages.',
+            journal: '',
+            sticker: '🎯 Priority'
+          },
+          {
+            listIdx: 2,
+            title: 'Weekly concept review & flashcards',
+            note: 'Review notes from the past 3 days.',
+            priority: 'medium',
+            dueDate: addDaysISO(3),
+            steps: ['Summarize key definitions', 'Quiz yourself aloud', 'Flag weak topics for tomorrow'],
+            quoteTitle: 'Steady Recall',
+            quoteText: 'Reviewing gently each week keeps knowledge fresh without stress.',
+            journal: '',
+            sticker: '✨ Spark'
+          }
+        ]
+      };
+    }
+
+    if (/(fit|gym|workout|health|run|diet|habit|sleep|wellness)/i.test(combined)) {
+      return {
+        lists: [
+          { name: 'Training', color: '#b84a39' },
+          { name: 'Nutrition & Recovery', color: '#3b6e52' },
+          { name: 'Daily Habits', color: '#b07521' }
+        ],
+        tasks: [
+          {
+            listIdx: 0,
+            title: `Plan weekly routine for ${notebookName}`,
+            note: topicGoal || 'Balance strength, movement, and rest days.',
+            priority: 'high',
+            dueDate: today,
+            steps: ['Schedule 3–4 movement days', 'Prep workout clothes tonight', 'Track energy after session'],
+            quoteTitle: 'Daily Momentum',
+            quoteText: 'Showing up for twenty minutes on low-energy days builds lasting strength.',
+            journal: `Setting up ${notebookName} to track consistency over intensity.`,
+            sticker: '⭐ Milestone'
+          },
+          {
+            listIdx: 1,
+            title: 'Prep nourishing meals & hydration',
+            note: 'Keep water bottle nearby all day.',
+            priority: 'medium',
+            dueDate: addDaysISO(1),
+            steps: ['Plan 3 simple protein-rich meals', 'Stock fresh fruit & greens', 'Aim for 8 hours of sleep'],
+            quoteTitle: 'Body & Mind',
+            quoteText: 'Recovery is where your effort turns into real strength.',
+            journal: '',
+            sticker: '🌿 Botanical'
+          },
+          {
+            listIdx: 2,
+            title: 'Evening wind-down & stretch check-in',
+            note: 'Log sleep quality and soreness.',
+            priority: 'low',
+            dueDate: addDaysISO(2),
+            steps: ['10-minute mobility stretch', 'Screens off 30 mins early', 'Jot down today’s mood'],
+            quoteTitle: 'Quiet Consistency',
+            quoteText: 'Small daily habits quietly reshape how you feel each morning.',
+            journal: '',
+            sticker: '☕ Coffee Break'
+          }
+        ]
+      };
+    }
+
+    if (/(work|startup|launch|project|client|career|build|app|design)/i.test(combined)) {
+      return {
+        lists: [
+          { name: 'Core Milestones', color: '#b84a39' },
+          { name: 'Deep Work', color: '#355c7d' },
+          { name: 'Follow-Ups', color: '#3b6e52' }
+        ],
+        tasks: [
+          {
+            listIdx: 0,
+            title: `Define top 3 outcomes for ${notebookName}`,
+            note: topicGoal || 'Keep scope tight and measurable.',
+            priority: 'high',
+            dueDate: today,
+            steps: ['Write the single most important deliverable', 'Break into today’s 1st hour', 'Clear non-essential noise'],
+            quoteTitle: 'Focused Execution',
+            quoteText: `Clarity turns ${notebookName} from a busy list into meaningful progress.`,
+            journal: `Kicking off ${notebookName}. Defining clear milestones before diving into details.`,
+            sticker: '🎯 Priority'
+          },
+          {
+            listIdx: 1,
+            title: '90-minute uninterrupted build block',
+            note: 'Silence notifications and ship one visible piece.',
+            priority: 'high',
+            dueDate: addDaysISO(1),
+            steps: ['Pick one concrete feature or doc', 'Work in 45-min focus sprint', 'Document next step before stopping'],
+            quoteTitle: 'Craft & Flow',
+            quoteText: 'One finished piece today beats three half-started ideas.',
+            journal: '',
+            sticker: '✨ Spark'
+          },
+          {
+            listIdx: 2,
+            title: 'Send updates & clear inbox replies',
+            note: 'Batch replies in one afternoon window.',
+            priority: 'medium',
+            dueDate: addDaysISO(2),
+            steps: ['Reply to priority messages', 'Update timeline notes', 'Plan tomorrow’s first task'],
+            quoteTitle: 'Clean Wrap-Up',
+            quoteText: 'Leaving clean notes today makes tomorrow morning effortless.',
+            journal: '',
+            sticker: '⭐ Milestone'
+          }
+        ]
+      };
+    }
+
+    return {
+      lists: [
+        { name: 'Top Focus', color: '#b84a39' },
+        { name: 'In Progress', color: '#355c7d' },
+        { name: 'Ideas & Notes', color: '#3b6e52' }
+      ],
+      tasks: [
+        {
+          listIdx: 0,
+          title: `First milestone for ${notebookName}`,
+          note: topicGoal || 'Start with one clear, achievable step.',
+          priority: 'high',
+          dueDate: today,
+          steps: ['Clarify what done looks like', 'Complete first 15-minute action', 'Log reflection on the right page'],
+          quoteTitle: 'Tailored Focus',
+          quoteText: `Every page in ${notebookName} is a calm space to turn intention into action.`,
+          journal: `Opened ${notebookName}${topicGoal ? ` — ${topicGoal}` : ''}. Ready to take it one page at a time.`,
+          sticker: '✨ Spark'
+        },
+        {
+          listIdx: 1,
+          title: `Build momentum on ${notebookName}`,
+          note: 'Keep steps lightweight and visible.',
+          priority: 'medium',
+          dueDate: addDaysISO(1),
+          steps: ['Review yesterday’s notes', 'Cross off one core step', 'Schedule next check-in'],
+          quoteTitle: 'Steady Rhythm',
+          quoteText: 'Consistent small pages create remarkable momentum over a single week.',
+          journal: '',
+          sticker: '🌿 Botanical'
+        },
+        {
+          listIdx: 2,
+          title: `Reflect & refine ${notebookName}`,
+          note: 'Capture lessons learned and upcoming priorities.',
+          priority: 'low',
+          dueDate: addDaysISO(3),
+          steps: ['Celebrate crossed-off items', 'Drop anything low-value', 'Set next week’s focus'],
+          quoteTitle: 'Calm Review',
+          quoteText: 'Writing things down frees your mind to focus on what truly matters.',
+          journal: '',
+          sticker: '⭐ Milestone'
+        }
+      ]
+    };
+  }
+
+  async function tailorNotebookWithAI(notebookName, topicGoal) {
+    let plan = null;
+    if (getAiKey()) {
+      try {
+        const prompt = `You are designing a minimalist task & journal notebook titled "${notebookName}" with user goal "${topicGoal || 'General organization and reflection'}".
+Return strict JSON with this exact shape:
+{
+  "lists": [
+    { "name": "Short list name", "color": "#b84a39" }
+  ],
+  "tasks": [
+    {
+      "listIdx": 0,
+      "title": "Actionable task title",
+      "note": "Brief 1-sentence note",
+      "priority": "high",
+      "steps": ["Step 1", "Step 2", "Step 3"],
+      "quoteTitle": "2-word theme",
+      "quoteText": "Original encouraging quote tailored to ${notebookName}",
+      "journal": "Short thoughtful starter reflection",
+      "sticker": "✨ Spark"
+    }
+  ]
+}
+Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b07521, #6b4c7a) and 4 concise tasks tailored specifically to "${notebookName}".`;
+        const aiResult = await callGeminiJSON(prompt);
+        if (aiResult && Array.isArray(aiResult.lists) && Array.isArray(aiResult.tasks) && aiResult.tasks.length > 0) {
+          plan = aiResult;
+        }
+      } catch {
+        plan = null;
+      }
+    }
+
+    if (!plan) {
+      plan = generateSmartLocalPlan(notebookName, topicGoal);
+    }
+
+    const now = Date.now();
+    const createdLists = plan.lists.slice(0, 5).map((l, idx) => ({
+      id: createId('list'),
+      name: String(l.name || `List ${idx + 1}`).slice(0, 28),
+      color: l.color || ['#b84a39', '#355c7d', '#3b6e52', '#b07521'][idx % 4],
+      createdAt: now - (5000 - idx * 500)
+    }));
+
+    const createdTasks = plan.tasks.map((t, idx) => {
+      const targetList = createdLists[t.listIdx] || createdLists[0];
+      return normalizeTask({
+        id: createId('task'),
+        listId: targetList.id,
+        title: String(t.title || 'New Task').slice(0, 140),
+        note: String(t.note || '').slice(0, 240),
+        steps: Array.isArray(t.steps)
+          ? t.steps.slice(0, 5).map((s) => ({ id: createId('step'), text: String(s), done: false }))
+          : [],
+        priority: ['high', 'medium', 'low'].includes(t.priority) ? t.priority : 'medium',
+        dueDate: t.dueDate || (idx === 0 ? toLocalISODate() : addDaysISO(idx)),
+        completed: false,
+        createdAt: now - (10000 - idx * 1000),
+        journal: String(t.journal || ''),
+        journalUpdatedAt: t.journal ? now : null,
+        promptIndex: idx % PROMPTS.length,
+        customPrompt: t.quoteText
+          ? { title: String(t.quoteTitle || 'Tailored Focus'), text: String(t.quoteText) }
+          : null,
+        sticker: typeof t.sticker === 'string' ? t.sticker : ''
+      });
+    });
+
+    state.notebookName = notebookName;
+    state.notebookTopic = topicGoal;
+    state.onboarded = true;
+    state.lists = createdLists;
+    state.tasks = createdTasks;
+    state.activeListFilter = 'all';
+    state.currentTaskId = createdTasks[0]?.id || null;
+    saveState();
+  }
+
+  // =========================================================================
+  // Split Sign-In & Guided Onboarding Flow
+  // =========================================================================
+  function populateOnboardCoverChoices() {
+    el.onboardCoverChoices.innerHTML = el.coverChoices.innerHTML;
+  }
+
+  function showAuthLanding(startStage = 'signin') {
+    el.authLanding.classList.remove('hidden', 'fading-out', 'book-gliding-center');
+    el.landingAuthError.classList.add('hidden');
+    el.landingAuthCard.classList.toggle('hidden', startStage !== 'signin');
+    el.onboardNameCard.classList.toggle('hidden', startStage !== 'name');
+    el.onboardCustomCard.classList.toggle('hidden', startStage !== 'custom');
+
+    el.heroBookTitle.textContent = state.notebookName && state.notebookName !== 'All Lists'
+      ? state.notebookName
+      : 'Folio';
+    el.heroBookSub.textContent = state.notebookTopic || 'Tasks & Journal';
+
+    if (startStage === 'name') {
+      el.onboardNameInput.value = state.notebookName !== 'All Lists' ? state.notebookName : '';
+      el.onboardTopicInput.value = state.notebookTopic || '';
+      setTimeout(() => el.onboardNameInput.focus(), 60);
+    }
+    applyThemeAndAudio();
+  }
+
+  function openGuidedSetup() {
+    showAuthLanding('name');
+  }
+
+  function transitionAfterSignIn(runOnboarding) {
+    playPageFlipSound('next');
+    el.authLanding.classList.add('book-gliding-center');
+
+    setTimeout(() => {
+      if (runOnboarding) {
+        el.landingAuthCard.classList.add('hidden');
+        el.onboardNameCard.classList.remove('hidden');
+        el.onboardNameInput.value = '';
+        el.onboardTopicInput.value = '';
+        el.authLanding.classList.remove('book-gliding-center');
+        renderAll();
+        setTimeout(() => el.onboardNameInput.focus(), 80);
+      } else {
+        el.authLanding.classList.add('fading-out');
+        renderAll();
+        setTimeout(() => {
+          el.authLanding.classList.add('hidden');
+          el.authLanding.classList.remove('fading-out', 'book-gliding-center');
+        }, 400);
+      }
+    }, 660);
+  }
+
+  // Landing Auth Tabs & Form
+  el.landingTabSignIn.addEventListener('click', () => {
+    uiState.authTab = 'signin';
+    el.landingAuthError.classList.add('hidden');
+    el.landingTabSignIn.classList.add('active');
+    el.landingTabSignUp.classList.remove('active');
+    el.landingTabSignIn.setAttribute('aria-selected', 'true');
+    el.landingTabSignUp.setAttribute('aria-selected', 'false');
+    el.landingNameField.classList.add('hidden');
+    el.landingAuthSubmitBtn.textContent = 'Sign In';
+  });
+
+  el.landingTabSignUp.addEventListener('click', () => {
+    uiState.authTab = 'signup';
+    el.landingAuthError.classList.add('hidden');
+    el.landingTabSignUp.classList.add('active');
+    el.landingTabSignIn.classList.remove('active');
+    el.landingTabSignUp.setAttribute('aria-selected', 'true');
+    el.landingTabSignIn.setAttribute('aria-selected', 'false');
+    el.landingNameField.classList.remove('hidden');
+    el.landingAuthSubmitBtn.textContent = 'Create Account';
+    el.landingNameInput.focus();
+  });
+
+  el.landingAuthForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    el.landingAuthError.classList.add('hidden');
+    const email = el.landingEmailInput.value.trim().toLowerCase();
+    const password = el.landingPasswordInput.value;
+    const name = el.landingNameInput.value.trim();
+
+    if (!email || password.length < 4) {
+      el.landingAuthError.textContent = 'Enter a valid email and a password of at least 4 characters.';
+      el.landingAuthError.classList.remove('hidden');
+      return;
+    }
+
+    if (uiState.authTab === 'signup') {
+      if (accounts.users.some((u) => u.email === email)) {
+        el.landingAuthError.textContent = 'An account with this email already exists. Try signing in.';
+        el.landingAuthError.classList.remove('hidden');
+        return;
+      }
+      const salt = createId('salt');
+      const passwordHash = await hashPassword(password, salt);
+      const newUser = {
+        id: createId('usr'),
+        name: name || email.split('@')[0],
+        email,
+        salt,
+        passwordHash,
+        createdAt: Date.now()
+      };
+      accounts.users.push(newUser);
+      accounts.currentUserId = newUser.id;
+      saveAccounts();
+      state = createStarterState();
+      saveState();
+      el.landingPasswordInput.value = '';
+      transitionAfterSignIn(true);
+      showToast(`Welcome, ${newUser.name}!`);
+      return;
+    }
+
+    const existing = accounts.users.find((u) => u.email === email);
+    if (!existing) {
+      el.landingAuthError.textContent = 'No account found for this email. Switch to Create Account.';
+      el.landingAuthError.classList.remove('hidden');
+      return;
+    }
+    const candidateHash = await hashPassword(password, existing.salt);
+    if (candidateHash !== existing.passwordHash) {
+      el.landingAuthError.textContent = 'Incorrect password. Please try again.';
+      el.landingAuthError.classList.remove('hidden');
+      return;
+    }
+
+    accounts.currentUserId = existing.id;
+    saveAccounts();
+    state = loadState(getActiveStorageKey());
+    uiState.mode = 'shelf';
+    uiState.shelfIndex = 0;
+    el.landingPasswordInput.value = '';
+    transitionAfterSignIn(!state.onboarded);
+    showToast(`Welcome back, ${existing.name}.`);
+  });
+
+  el.continueGuestBtn.addEventListener('click', () => {
+    sessionStorage.setItem('folio_guest_session', '1');
+    transitionAfterSignIn(!state.onboarded);
+  });
+
+  // Step 1: Name Notebook
+  el.onboardNameInput.addEventListener('input', (e) => {
+    const val = e.target.value.trim();
+    el.heroBookTitle.textContent = val || 'Folio';
+  });
+
+  el.onboardTopicInput.addEventListener('input', (e) => {
+    const val = e.target.value.trim();
+    el.heroBookSub.textContent = val || 'Tasks & Journal';
+  });
+
+  el.topicChips.addEventListener('click', (e) => {
+    const chip = e.target.closest('.topic-chip');
+    if (!chip) return;
+    el.onboardNameInput.value = chip.dataset.name;
+    el.onboardTopicInput.value = chip.dataset.topic;
+    el.heroBookTitle.textContent = chip.dataset.name;
+    el.heroBookSub.textContent = chip.dataset.topic;
+  });
+
+  el.skipOnboardBtn.addEventListener('click', () => {
+    state.onboarded = true;
+    saveState();
+    el.authLanding.classList.add('fading-out');
+    renderAll();
+    setTimeout(() => {
+      el.authLanding.classList.add('hidden');
+      el.authLanding.classList.remove('fading-out');
+    }, 380);
+  });
+
+  el.onboardNameForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const title = el.onboardNameInput.value.trim() || 'My Notebook';
+    el.heroBookTitle.textContent = title;
+    el.onboardNameCard.classList.add('hidden');
+    el.onboardCustomCard.classList.remove('hidden');
+    el.onboardPaperSelect.value = state.theme.paper || 'ruled';
+    el.onboardFontSelect.value = state.theme.font || 'serif';
+    el.onboardAiKeyInput.value = getAiKey();
+    applyThemeAndAudio();
+  });
+
+  // Step 2: Customize & AI Tailor
+  el.onboardCoverChoices.addEventListener('click', (e) => {
+    const btn = e.target.closest('.cover-chip');
+    if (!btn) return;
+    state.theme.cover = btn.dataset.cover;
+    saveState();
+    applyThemeAndAudio();
+  });
+
+  el.onboardPaperSelect.addEventListener('change', (e) => {
+    state.theme.paper = e.target.value;
+    saveState();
+    applyThemeAndAudio();
+  });
+
+  el.onboardFontSelect.addEventListener('change', (e) => {
+    state.theme.font = e.target.value;
+    saveState();
+    applyThemeAndAudio();
+  });
+
+  el.onboardBackBtn.addEventListener('click', () => {
+    el.onboardCustomCard.classList.add('hidden');
+    el.onboardNameCard.classList.remove('hidden');
+  });
+
+  el.tailorFinishBtn.addEventListener('click', async () => {
+    const title = el.onboardNameInput.value.trim() || 'My Notebook';
+    const topic = el.onboardTopicInput.value.trim();
+    const keyVal = el.onboardAiKeyInput.value.trim();
+    if (keyVal) setAiKey(keyVal);
+
+    el.tailorFinishBtn.disabled = true;
+    el.tailorFinishBtn.textContent = 'Tailoring…';
+    await tailorNotebookWithAI(title, topic);
+    el.tailorFinishBtn.disabled = false;
+    el.tailorFinishBtn.textContent = 'Tailor & Open ✨';
+
+    uiState.mode = 'shelf';
+    uiState.shelfIndex = 0;
+    renderAll();
+
+    el.authLanding.classList.add('book-gliding-center');
+    setTimeout(() => {
+      el.authLanding.classList.add('fading-out');
+      setTimeout(() => {
+        el.authLanding.classList.add('hidden');
+        el.authLanding.classList.remove('fading-out', 'book-gliding-center');
+        showToast(`Tailored "${title}" for you!`);
+      }, 360);
+    }, 520);
+  });
+
+  // In-Page AI Assist Actions
+  el.aiAssistBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    el.stickerPicker.classList.add('hidden');
+    el.aiAssistPopover.classList.toggle('hidden');
+  });
+
+  el.aiBreakStepsBtn.addEventListener('click', async () => {
+    el.aiAssistPopover.classList.add('hidden');
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    let steps = null;
+    if (getAiKey()) {
+      try {
+        const res = await callGeminiJSON(
+          `Break the task "${task.title}" (note: "${task.note}") into 3 short actionable checklist steps. Return JSON: {"steps": ["...", "...", "..."]}`
+        );
+        if (Array.isArray(res?.steps)) steps = res.steps;
+      } catch {
+        steps = null;
+      }
+    }
+    if (!steps) {
+      const base = task.title || 'this task';
+      steps = [
+        `Gather what you need for ${base}`,
+        `Complete the core 20-minute focus block`,
+        `Review and mark ${base} complete`
+      ];
+    }
+    steps.slice(0, 4).forEach((text) => {
+      task.steps.push({ id: createId('step'), text: String(text), done: false });
+    });
+    saveState();
+    renderSubChecklist(task);
+    showToast('AI added action steps!');
+  });
+
+  el.aiTailorQuoteBtn.addEventListener('click', async () => {
+    el.aiAssistPopover.classList.add('hidden');
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    let quote = null;
+    if (getAiKey()) {
+      try {
+        const res = await callGeminiJSON(
+          `Write one brief, original calming reflection quote tailored to the task "${task.title}". Return JSON: {"title": "2-word title", "text": "one sentence"}`
+        );
+        if (res?.text) quote = { title: String(res.title || 'AI Reflection'), text: String(res.text) };
+      } catch {
+        quote = null;
+      }
+    }
+    if (!quote) {
+      quote = {
+        title: 'Tailored Focus',
+        text: `Approach "${task.title || 'this page'}" calmly—one finished step creates all the momentum you need.`
+      };
+    }
+    task.customPrompt = quote;
+    saveState();
+    el.promptTitle.textContent = quote.title;
+    el.promptText.textContent = quote.text;
+    showToast('Updated quote for this page.');
+  });
+
+  el.aiCoachJournalBtn.addEventListener('click', async () => {
+    el.aiAssistPopover.classList.add('hidden');
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    let insight = '';
+    if (getAiKey()) {
+      try {
+        const res = await callGeminiJSON(
+          `Given task "${task.title}" and journal note "${task.journal || 'Just getting started'}", give a supportive 1-sentence reflection and 1 suggested next step. Return JSON: {"insight": "..."}`
+        );
+        if (res?.insight) insight = String(res.insight);
+      } catch {
+        insight = '';
+      }
+    }
+    if (!insight) {
+      insight = task.journal.trim()
+        ? `AI Note: Notice the progress you've already captured on "${task.title}"—keep your next step small and concrete.`
+        : `AI Note: Start by writing one honest sentence about what feels easiest to tackle first on "${task.title}".`;
+    }
+    const sep = task.journal.trim() ? '\n\n' : '';
+    task.journal = `${task.journal.trimEnd()}${sep}${insight}`;
+    task.journalUpdatedAt = Date.now();
+    recordActivityToday();
+    saveState();
+    el.journalTextarea.value = task.journal;
+    el.journalTimeStamp.textContent = formatTimestamp(task.journalUpdatedAt);
+    renderWeekStrip();
+    showToast('AI insight added to journal.');
+  });
+
+  el.aiSetupWizardBtn.addEventListener('click', () => {
+    el.aiAssistPopover.classList.add('hidden');
+    openGuidedSetup();
+  });
+
+  el.aiConfigureKeyBtn.addEventListener('click', () => {
+    el.aiAssistPopover.classList.add('hidden');
+    el.aiKeyModalInput.value = getAiKey();
+    el.aiKeyDialog.showModal();
+  });
+
+  el.aiKeyForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    setAiKey(el.aiKeyModalInput.value);
+    el.aiKeyDialog.close();
+    showToast(getAiKey() ? 'Gemini API key saved locally.' : 'Using built-in smart AI.');
+  });
+
+  el.clearAiKeyBtn.addEventListener('click', () => {
+    setAiKey('');
+    el.aiKeyModalInput.value = '';
+    el.aiKeyDialog.close();
+    showToast('API key cleared (using built-in AI).');
+  });
+
+  document.addEventListener('click', () => {
+    el.aiAssistPopover.classList.add('hidden');
+  });
+
+  populateOnboardCoverChoices();
   renderAll();
+  if (!getActiveUser() && !sessionStorage.getItem('folio_guest_session')) {
+    showAuthLanding('signin');
+  } else {
+    el.authLanding.classList.add('hidden');
+  }
 })();
