@@ -26,8 +26,158 @@
     {
       title: 'Future Note',
       text: 'Write down one insight you will be glad to read when you flip back to this page.'
+    },
+    {
+      title: 'Fresh Start',
+      text: 'A blank page asks for honest effort, not perfection.'
+    },
+    {
+      title: 'Steady Pace',
+      text: 'Small, unhurried progress today builds quiet confidence for tomorrow.'
+    },
+    {
+      title: 'Clear Priorities',
+      text: 'When everything feels urgent, choose the single task that brings the most calm.'
+    },
+    {
+      title: 'Evening Pause',
+      text: 'Name one thing you finished today that felt harder before you began.'
+    },
+    {
+      title: 'Creative Spark',
+      text: 'Capture rough ideas while they are warm; polish can wait for a later draft.'
+    },
+    {
+      title: 'Deep Attention',
+      text: 'Give this page twenty uninterrupted minutes and see how much shifts.'
+    },
+    {
+      title: 'Gentle Reset',
+      text: 'Crossing one line off your list clears space in your mind for what matters next.'
+    },
+    {
+      title: 'Curiosity',
+      text: 'Treat obstacles on this page as clues rather than stop signs.'
+    },
+    {
+      title: 'Intentional Living',
+      text: 'Notice where your energy feels strongest today and lean into that rhythm.'
+    },
+    {
+      title: 'Mindful Detail',
+      text: 'Slow down enough to enjoy doing one ordinary task thoughtfully.'
+    },
+    {
+      title: 'Simplicity',
+      text: 'If a step feels overwhelming, split it in half until it looks effortless.'
+    },
+    {
+      title: 'Gratitude Note',
+      text: 'Jot down one small moment or person that made today easier.'
+    },
+    {
+      title: 'Perspective',
+      text: 'A week from now, what will you be proud you started today?'
+    },
+    {
+      title: 'Craftsmanship',
+      text: 'Care shows up in the quiet details no one else asked you to polish.'
+    },
+    {
+      title: 'Breathe & Begin',
+      text: 'You do not need the whole map—just the next honest line on the page.'
+    },
+    {
+      title: 'Boundary Check',
+      text: 'Saying no to one distraction protects your focus for what belongs here.'
+    },
+    {
+      title: 'Learning Curve',
+      text: 'Every unfamiliar step is simply skill-building in disguise.'
+    },
+    {
+      title: 'Anchor Thought',
+      text: 'Leave your future self a clear stopping point so picking this back up feels easy.'
+    },
+    {
+      title: 'Lightness',
+      text: 'Progress rarely looks dramatic; most breakthroughs feel like one calm checkmark.'
+    },
+    {
+      title: 'Field Note',
+      text: 'Write what actually happened today, not just what you hoped to finish.'
+    },
+    {
+      title: 'Open Margin',
+      text: 'Leave a little breathing room in your schedule for unexpected good news.'
+    },
+    {
+      title: 'Follow-Through',
+      text: 'Finishing the final ten percent turns good intentions into real relief.'
+    },
+    {
+      title: 'Quiet Pride',
+      text: 'Acknowledge the effort behind this page, even if the outcome is still unfolding.'
+    },
+    {
+      title: 'Clarity on Paper',
+      text: 'Thoughts feel heavy in your head and manageable once they sit on ruled lines.'
+    },
+    {
+      title: 'Midday Check-In',
+      text: 'How are you feeling right now, and what kind of pace does the rest of the day need?'
+    },
+    {
+      title: 'Patience',
+      text: 'Meaningful work ripens across several pages, not in a single sitting.'
+    },
+    {
+      title: 'Direction Over Speed',
+      text: 'Moving thoughtfully in the right direction beats rushing in circles.'
+    },
+    {
+      title: 'Tiny Win',
+      text: 'Celebrate the small step you crossed off—consistency is built out of ordinary days.'
+    },
+    {
+      title: 'Letting Go',
+      text: 'If something on this list no longer fits your goals, give yourself permission to drop it.'
+    },
+    {
+      title: 'Evening Unwind',
+      text: 'Set this notebook down knowing tomorrow has its own fresh pages waiting.'
+    },
+    {
+      title: 'Stillness',
+      text: 'A calm workspace and a single open page are often enough to begin.'
     }
   ];
+
+  function pickUnusedPromptIndex(tasksList, excludeIndex = -1) {
+    const counts = new Array(PROMPTS.length).fill(0);
+    (tasksList || []).forEach((t) => {
+      if (Number.isInteger(t.promptIndex)) {
+        const idx = ((t.promptIndex % PROMPTS.length) + PROMPTS.length) % PROMPTS.length;
+        counts[idx] += 1;
+      }
+    });
+
+    let minCount = Infinity;
+    for (let i = 0; i < PROMPTS.length; i += 1) {
+      if (i !== excludeIndex && counts[i] < minCount) {
+        minCount = counts[i];
+      }
+    }
+
+    const candidates = [];
+    for (let i = 0; i < PROMPTS.length; i += 1) {
+      if (i !== excludeIndex && counts[i] === minCount) {
+        candidates.push(i);
+      }
+    }
+    if (candidates.length === 0) return 0;
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
 
   function toLocalISODate(date = new Date()) {
     const y = date.getFullYear();
@@ -94,6 +244,7 @@
       currentTaskId: firstTaskId,
       activityDates: [today],
       soundEnabled: true,
+      quotePoolVersion: 2,
       themeVersion: 2,
       theme: { cover: 'crimson', paper: 'ruled' },
       lists: [
@@ -176,12 +327,25 @@
         return createStarterState();
       }
       const tasks = parsed.tasks.map(normalizeTask);
+      if ((parsed.quotePoolVersion || 0) < 2) {
+        const seenPrompts = new Set();
+        tasks.forEach((t) => {
+          const normalizedIdx = ((t.promptIndex % PROMPTS.length) + PROMPTS.length) % PROMPTS.length;
+          if (seenPrompts.has(normalizedIdx)) {
+            t.promptIndex = pickUnusedPromptIndex(tasks, normalizedIdx);
+          } else {
+            t.promptIndex = normalizedIdx;
+          }
+          seenPrompts.add(t.promptIndex);
+        });
+      }
       const isUpgradedTheme = parsed.themeVersion >= 2;
       return {
         activeListFilter: typeof parsed.activeListFilter === 'string' ? parsed.activeListFilter : 'all',
         currentTaskId: parsed.currentTaskId || (tasks[0]?.id ?? null),
         activityDates: Array.isArray(parsed.activityDates) ? parsed.activityDates : [toLocalISODate()],
         soundEnabled: parsed.soundEnabled !== false,
+        quotePoolVersion: 2,
         themeVersion: 2,
         theme: {
           cover: isUpgradedTheme ? (parsed.theme?.cover || 'crimson') : 'crimson',
@@ -1163,7 +1327,7 @@
       dueDate: '',
       completed: false,
       createdAt: Date.now(),
-      promptIndex: Math.floor(Math.random() * PROMPTS.length)
+      promptIndex: pickUnusedPromptIndex(state.tasks)
     });
 
     if (uiState.status === 'completed') uiState.status = 'all';
@@ -1575,7 +1739,7 @@
   el.nextPromptBtn.addEventListener('click', () => {
     const { task } = getCurrentTaskAndIndex();
     if (!task) return;
-    task.promptIndex = (task.promptIndex + 1) % PROMPTS.length;
+    task.promptIndex = pickUnusedPromptIndex(state.tasks, task.promptIndex);
     saveState();
     const prompt = PROMPTS[task.promptIndex];
     el.promptTitle.textContent = prompt.title;
