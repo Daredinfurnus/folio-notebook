@@ -7,18 +7,23 @@ create table if not exists public.folio_notebooks (
 
 alter table public.folio_notebooks enable row level security;
 
+grant select, insert, update on public.folio_notebooks to authenticated;
+
 create policy "Users can read their own notebook"
   on public.folio_notebooks
   for select
-  using (auth.uid() = user_id);
+  to authenticated
+  using ( (select auth.uid()) = user_id );
 
 create policy "Users can insert their own notebook"
   on public.folio_notebooks
   for insert
-  with check (auth.uid() = user_id);
+  to authenticated
+  with check ( (select auth.uid()) = user_id );
 
 create policy "Users can update their own notebook"
   on public.folio_notebooks
   for update
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  to authenticated
+  using ( (select auth.uid()) = user_id )
+  with check ( (select auth.uid()) = user_id );
