@@ -444,8 +444,25 @@
     });
   }
 
-  // Synthesized Soft Paper-Rustle Sound (Web Audio API)
-  function playPageFlipSound() {
+  // Synthesized Realistic Paper Page-Turn Sound (Pink-Noise Brush + Sweep + Settle)
+  function createPinkNoiseBuffer(ctx, durationSec) {
+    const length = Math.floor(ctx.sampleRate * durationSec);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const out = buffer.getChannelData(0);
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    for (let i = 0; i < length; i += 1) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99765 * b0 + white * 0.099046;
+      b1 = 0.96300 * b1 + white * 0.2965164;
+      b2 = 0.57000 * b2 + white * 1.0526913;
+      out[i] = (b0 + b1 + b2 + white * 0.1848) * 0.12;
+    }
+    return buffer;
+  }
+
+  function playPageFlipSound(direction = 'next') {
     if (!state.soundEnabled) return;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -455,30 +472,60 @@
       if (audioCtx.state === 'suspended') {
         audioCtx.resume().catch(() => {});
       }
-      const duration = 0.14;
-      const bufferSize = Math.floor(audioCtx.sampleRate * duration);
-      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i += 1) {
-        const env = Math.sin((i / bufferSize) * Math.PI);
-        data[i] = (Math.random() * 2 - 1) * env * 0.22;
-      }
-      const source = audioCtx.createBufferSource();
-      source.buffer = buffer;
 
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1450, audioCtx.currentTime);
-      filter.Q.setValueAtTime(0.9, audioCtx.currentTime);
+      const now = audioCtx.currentTime;
+      const noiseBuffer = createPinkNoiseBuffer(audioCtx, 0.28);
 
-      const gain = audioCtx.createGain();
-      gain.gain.setValueAtTime(0.28, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+      // 1. Subtle paper-corner lift / finger brush
+      const liftSrc = audioCtx.createBufferSource();
+      liftSrc.buffer = noiseBuffer;
+      const liftFilter = audioCtx.createBiquadFilter();
+      liftFilter.type = 'bandpass';
+      liftFilter.frequency.setValueAtTime(2600, now);
+      liftFilter.frequency.exponentialRampToValueAtTime(3400, now + 0.045);
+      liftFilter.Q.setValueAtTime(1.8, now);
+      const liftGain = audioCtx.createGain();
+      liftGain.gain.setValueAtTime(0.001, now);
+      liftGain.gain.linearRampToValueAtTime(0.09, now + 0.012);
+      liftGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      liftSrc.connect(liftFilter);
+      liftFilter.connect(liftGain);
+      liftGain.connect(audioCtx.destination);
+      liftSrc.start(now, 0, 0.06);
 
-      source.connect(filter);
-      filter.connect(gain);
-      gain.connect(audioCtx.destination);
-      source.start();
+      // 2. Smooth page arc & paper sweep
+      const sweepSrc = audioCtx.createBufferSource();
+      sweepSrc.buffer = noiseBuffer;
+      const sweepFilter = audioCtx.createBiquadFilter();
+      sweepFilter.type = 'bandpass';
+      const startFreq = direction === 'next' ? 2100 : 1850;
+      const endFreq = direction === 'next' ? 680 : 780;
+      sweepFilter.frequency.setValueAtTime(startFreq, now + 0.035);
+      sweepFilter.frequency.exponentialRampToValueAtTime(endFreq, now + 0.22);
+      sweepFilter.Q.setValueAtTime(0.85, now + 0.035);
+      const sweepGain = audioCtx.createGain();
+      sweepGain.gain.setValueAtTime(0.001, now + 0.035);
+      sweepGain.gain.linearRampToValueAtTime(0.22, now + 0.095);
+      sweepGain.gain.exponentialRampToValueAtTime(0.001, now + 0.235);
+      sweepSrc.connect(sweepFilter);
+      sweepFilter.connect(sweepGain);
+      sweepGain.connect(audioCtx.destination);
+      sweepSrc.start(now + 0.035, 0.04, 0.21);
+
+      // 3. Soft paper settle on the opposite page
+      const settleSrc = audioCtx.createBufferSource();
+      settleSrc.buffer = noiseBuffer;
+      const settleFilter = audioCtx.createBiquadFilter();
+      settleFilter.type = 'lowpass';
+      settleFilter.frequency.setValueAtTime(340, now + 0.185);
+      const settleGain = audioCtx.createGain();
+      settleGain.gain.setValueAtTime(0.001, now + 0.185);
+      settleGain.gain.linearRampToValueAtTime(0.11, now + 0.2);
+      settleGain.gain.exponentialRampToValueAtTime(0.001, now + 0.255);
+      settleSrc.connect(settleFilter);
+      settleFilter.connect(settleGain);
+      settleGain.connect(audioCtx.destination);
+      settleSrc.start(now + 0.185, 0.12, 0.08);
     } catch {
       // Ignore autoplay restrictions
     }
@@ -1050,7 +1097,7 @@
     clearTimeout(flipMidTimer);
     clearTimeout(flipEndTimer);
 
-    playPageFlipSound();
+    playPageFlipSound(direction);
     const nextId = visible[targetIndex].id;
     el.flipOverlay.className = `flip-overlay ${direction === 'next' ? 'flip-next' : 'flip-prev'}`;
     uiState.isFlipping = true;
