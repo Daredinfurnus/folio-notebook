@@ -2,6 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'notebook_todo_v1';
+  const ACCOUNTS_KEY = 'folio_accounts_v1';
   const CLOUD_STORAGE_KEY = 'folio_cloud_v1';
   const DB_NAME = 'folio_media_v1';
   const DB_STORE = 'photos';
@@ -318,9 +319,60 @@
     };
   }
 
-  function loadState() {
+  function loadAccounts() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(ACCOUNTS_KEY);
+      if (!raw) return { currentUserId: null, users: [] };
+      const parsed = JSON.parse(raw);
+      return {
+        currentUserId: parsed.currentUserId || null,
+        users: Array.isArray(parsed.users) ? parsed.users : []
+      };
+    } catch {
+      return { currentUserId: null, users: [] };
+    }
+  }
+
+  function saveAccounts() {
+    try {
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+    } catch {
+      // ignore
+    }
+  }
+
+  const accounts = loadAccounts();
+
+  function getActiveUser() {
+    if (!accounts.currentUserId) return null;
+    return accounts.users.find((u) => u.id === accounts.currentUserId) || null;
+  }
+
+  function getActiveStorageKey() {
+    const user = getActiveUser();
+    return user ? `notebook_todo_user_${user.id}` : STORAGE_KEY;
+  }
+
+  async function hashPassword(password, salt) {
+    const input = `${salt}:${password}`;
+    if (typeof crypto !== 'undefined' && crypto.subtle) {
+      const bytes = new TextEncoder().encode(input);
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+    let h = 2166136261;
+    for (let i = 0; i < input.length; i += 1) {
+      h ^= input.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16);
+  }
+
+  function loadState(storageKey = getActiveStorageKey()) {
+    try {
+      const raw = localStorage.getItem(storageKey);
       if (!raw) return createStarterState();
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) {
@@ -368,11 +420,12 @@
     }
   }
 
-  const state = loadState();
+  let state = loadState();
   const cloud = loadCloudConfig();
   const todayObj = new Date();
   const uiState = {
-    mode: 'notebook', // 'shelf' | 'notebook' | 'calendar'
+    mode: 'shelf', // 'shelf' | 'notebook' | 'calendar'
+    authTab: 'signin', // 'signin' | 'signup'
     search: '',
     status: 'all',
     priority: 'all',
@@ -439,6 +492,9 @@
     statusFilterSelect: document.getElementById('statusFilterSelect'),
     priorityFilterSelect: document.getElementById('priorityFilterSelect'),
     newTaskPageBtn: document.getElementById('newTaskPageBtn'),
+    accountBtn: document.getElementById('accountBtn'),
+    accountAvatar: document.getElementById('accountAvatar'),
+    accountLabel: document.getElementById('accountLabel'),
     themeBtn: document.getElementById('themeBtn'),
     moreMenuBtn: document.getElementById('moreMenuBtn'),
     morePopover: document.getElementById('morePopover'),
@@ -534,6 +590,22 @@
     closeThemeDialogBtn: document.getElementById('closeThemeDialogBtn'),
 
     syncDialog: document.getElementById('syncDialog'),
+    authErrorBanner: document.getElementById('authErrorBanner'),
+    localAuthView: document.getElementById('localAuthView'),
+    localProfileView: document.getElementById('localProfileView'),
+    authTabSignIn: document.getElementById('authTabSignIn'),
+    authTabSignUp: document.getElementById('authTabSignUp'),
+    localAuthForm: document.getElementById('localAuthForm'),
+    authNameField: document.getElementById('authNameField'),
+    authNameInput: document.getElementById('authNameInput'),
+    authEmailInput: document.getElementById('authEmailInput'),
+    authPasswordInput: document.getElementById('authPasswordInput'),
+    authSubmitBtn: document.getElementById('authSubmitBtn'),
+    profileAvatarLg: document.getElementById('profileAvatarLg'),
+    profileNameText: document.getElementById('profileNameText'),
+    profileEmailText: document.getElementById('profileEmailText'),
+    localSignOutBtn: document.getElementById('localSignOutBtn'),
+    profileDoneBtn: document.getElementById('profileDoneBtn'),
     syncStatusBanner: document.getElementById('syncStatusBanner'),
     sbUrlInput: document.getElementById('sbUrlInput'),
     sbKeyInput: document.getElementById('sbKeyInput'),
@@ -724,7 +796,7 @@
 
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(getActiveStorageKey(), JSON.stringify(state));
     } catch {
       showToast('Unable to save to local storage.');
     }
@@ -817,7 +889,32 @@
     el.soundToggleBtn.setAttribute('aria-pressed', String(state.soundEnabled));
   }
 
+  function renderAccountUI() {
+    const user = getActiveUser();
+    const initial = user ? (user.name || user.email || 'U').trim().charAt(0).toUpperCase() : '?';
+    el.accountBtn.classList.toggle('signed-in', Boolean(user));
+    el.accountAvatar.textContent = initial;
+    el.accountLabel.textContent = user ? user.name || user.email.split('@')[0] : 'Sign In';
+
+    el.localAuthView.classList.toggle('hidden', Boolean(user));
+    el.localProfileView.classList.toggle('hidden', !user);
+    if (user) {
+      el.profileAvatarLg.textContent = initial;
+      el.profileNameText.textContent = user.name || 'Notebook User';
+      el.profileEmailText.textContent = user.email;
+    }
+
+    const isSignUp = uiState.authTab === 'signup';
+    el.authTabSignIn.classList.toggle('active', !isSignUp);
+    el.authTabSignUp.classList.toggle('active', isSignUp);
+    el.authTabSignIn.setAttribute('aria-selected', String(!isSignUp));
+    el.authTabSignUp.setAttribute('aria-selected', String(isSignUp));
+    el.authNameField.classList.toggle('hidden', !isSignUp);
+    el.authSubmitBtn.textContent = isSignUp ? 'Create Account' : 'Sign In';
+  }
+
   function renderSyncStatus() {
+    renderAccountUI();
     const signedIn = Boolean(cloud.session?.access_token && cloud.session?.user);
     el.syncDot.classList.toggle('connected', signedIn);
     el.syncPillLabel.textContent = signedIn ? 'Cloud' : 'Local';
@@ -825,9 +922,9 @@
     el.syncAuthSignedIn.classList.toggle('hidden', !signedIn);
     if (signedIn) {
       el.sbUserEmail.textContent = cloud.session.user.email || 'Connected';
-      el.syncStatusBanner.textContent = `Connected to Supabase (${cloud.session.user.email || 'account'})`;
+      el.syncStatusBanner.textContent = 'Synced';
     } else {
-      el.syncStatusBanner.textContent = 'Status: Local-only mode (saved in this browser)';
+      el.syncStatusBanner.textContent = 'Local';
     }
   }
 
@@ -2187,16 +2284,109 @@
     }
   });
 
-  // Cloud Sync Dialog Handlers
-  el.syncBtn.addEventListener('click', () => {
+  // Account, Login & Cloud Sync Dialog Handlers
+  function openAccountDialog() {
     closeAllTopPopovers();
+    el.authErrorBanner.classList.add('hidden');
     el.sbUrlInput.value = cloud.url || '';
     el.sbKeyInput.value = cloud.key || '';
     renderSyncStatus();
     el.syncDialog.showModal();
+  }
+
+  el.accountBtn.addEventListener('click', openAccountDialog);
+  el.syncBtn.addEventListener('click', openAccountDialog);
+  el.closeSyncDialogBtn.addEventListener('click', () => el.syncDialog.close());
+  el.profileDoneBtn.addEventListener('click', () => el.syncDialog.close());
+
+  el.authTabSignIn.addEventListener('click', () => {
+    uiState.authTab = 'signin';
+    el.authErrorBanner.classList.add('hidden');
+    renderAccountUI();
   });
 
-  el.closeSyncDialogBtn.addEventListener('click', () => el.syncDialog.close());
+  el.authTabSignUp.addEventListener('click', () => {
+    uiState.authTab = 'signup';
+    el.authErrorBanner.classList.add('hidden');
+    renderAccountUI();
+    el.authNameInput.focus();
+  });
+
+  el.localAuthForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    el.authErrorBanner.classList.add('hidden');
+    const email = el.authEmailInput.value.trim().toLowerCase();
+    const password = el.authPasswordInput.value;
+    const name = el.authNameInput.value.trim();
+
+    if (!email || password.length < 4) {
+      el.authErrorBanner.textContent = 'Enter a valid email and a password of at least 4 characters.';
+      el.authErrorBanner.classList.remove('hidden');
+      return;
+    }
+
+    if (uiState.authTab === 'signup') {
+      if (accounts.users.some((u) => u.email === email)) {
+        el.authErrorBanner.textContent = 'An account with this email already exists. Try signing in.';
+        el.authErrorBanner.classList.remove('hidden');
+        return;
+      }
+      const salt = createId('salt');
+      const passwordHash = await hashPassword(password, salt);
+      const newUser = {
+        id: createId('usr'),
+        name: name || email.split('@')[0],
+        email,
+        salt,
+        passwordHash,
+        createdAt: Date.now()
+      };
+      accounts.users.push(newUser);
+      accounts.currentUserId = newUser.id;
+      saveAccounts();
+      // Preserve current guest notebook into the new user's vault
+      saveState();
+      el.authPasswordInput.value = '';
+      el.syncDialog.close();
+      renderAll();
+      showToast(`Welcome, ${newUser.name}!`);
+      return;
+    }
+
+    const existing = accounts.users.find((u) => u.email === email);
+    if (!existing) {
+      el.authErrorBanner.textContent = 'No account found for this email. Switch to Create Account.';
+      el.authErrorBanner.classList.remove('hidden');
+      return;
+    }
+    const candidateHash = await hashPassword(password, existing.salt);
+    if (candidateHash !== existing.passwordHash) {
+      el.authErrorBanner.textContent = 'Incorrect password. Please try again.';
+      el.authErrorBanner.classList.remove('hidden');
+      return;
+    }
+
+    accounts.currentUserId = existing.id;
+    saveAccounts();
+    state = loadState(getActiveStorageKey());
+    uiState.mode = 'shelf';
+    uiState.shelfIndex = 0;
+    el.authPasswordInput.value = '';
+    el.syncDialog.close();
+    renderAll();
+    showToast(`Signed in as ${existing.name}.`);
+  });
+
+  el.localSignOutBtn.addEventListener('click', () => {
+    accounts.currentUserId = null;
+    saveAccounts();
+    state = loadState(STORAGE_KEY);
+    uiState.mode = 'shelf';
+    uiState.shelfIndex = 0;
+    el.syncDialog.close();
+    renderAll();
+    showToast('Signed out to Guest notebook.');
+  });
 
   el.sbSignUpBtn.addEventListener('click', async () => {
     try {
@@ -2214,7 +2404,8 @@
         showToast('Check your email to confirm signup.');
       }
     } catch (err) {
-      el.syncStatusBanner.textContent = `Error: ${err.message}`;
+      el.authErrorBanner.textContent = `Cloud Error: ${err.message}`;
+      el.authErrorBanner.classList.remove('hidden');
     }
   });
 
@@ -2231,7 +2422,8 @@
       if (!pulled) await pushNotebookToCloud();
       showToast('Signed in & synced!');
     } catch (err) {
-      el.syncStatusBanner.textContent = `Error: ${err.message}`;
+      el.authErrorBanner.textContent = `Cloud Error: ${err.message}`;
+      el.authErrorBanner.classList.remove('hidden');
     }
   });
 
@@ -2240,7 +2432,8 @@
       await pushNotebookToCloud();
       showToast('Pushed notebook to cloud.');
     } catch (err) {
-      el.syncStatusBanner.textContent = `Error: ${err.message}`;
+      el.authErrorBanner.textContent = `Cloud Error: ${err.message}`;
+      el.authErrorBanner.classList.remove('hidden');
     }
   });
 
@@ -2249,7 +2442,8 @@
       const ok = await pullNotebookFromCloud();
       showToast(ok ? 'Pulled latest notebook from cloud.' : 'No cloud backup found yet.');
     } catch (err) {
-      el.syncStatusBanner.textContent = `Error: ${err.message}`;
+      el.authErrorBanner.textContent = `Cloud Error: ${err.message}`;
+      el.authErrorBanner.classList.remove('hidden');
     }
   });
 

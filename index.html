@@ -31,8 +31,8 @@
         </div>
 
         <nav class="mode-switch" role="group" aria-label="Notebook mode">
-          <button type="button" class="mode-btn" id="modeShelfBtn" data-mode="shelf">Shelf</button>
-          <button type="button" class="mode-btn active" id="modeNotebookBtn" data-mode="notebook">Pages</button>
+          <button type="button" class="mode-btn active" id="modeShelfBtn" data-mode="shelf">Shelf</button>
+          <button type="button" class="mode-btn" id="modeNotebookBtn" data-mode="notebook">Pages</button>
           <button type="button" class="mode-btn" id="modeCalendarBtn" data-mode="calendar">Calendar</button>
         </nav>
 
@@ -122,6 +122,11 @@
         </div>
 
         <button type="button" class="btn-ink btn-new-page" id="newTaskPageBtn">+ New Page</button>
+
+        <button type="button" class="account-pill" id="accountBtn" title="Sign in or manage account">
+          <span class="account-avatar" id="accountAvatar" aria-hidden="true">?</span>
+          <span class="account-label" id="accountLabel">Sign In</span>
+        </button>
       </div>
     </header>
 
@@ -199,6 +204,7 @@
         <div class="book-flip-stage hidden" id="bookFlipStage" aria-hidden="true">
           <div class="book-flip-cover" id="bookFlipCover">
             <div class="book-flip-spine"></div>
+            <div class="book-flip-pages"></div>
             <div class="book-flip-face"></div>
           </div>
         </div>
@@ -563,54 +569,101 @@
     </div>
   </dialog>
 
-  <!-- Cloud Sync & Account Dialog -->
+  <!-- Account, Login & Cloud Sync Dialog -->
   <dialog class="ink-dialog dialog-wide" id="syncDialog" aria-labelledby="syncDialogTitle">
     <div class="dialog-form">
-      <h3 id="syncDialogTitle" class="dialog-title">Cloud Sync &amp; Account</h3>
-      <p class="dialog-sub">
-        Folio saves offline-first in your browser. Connect a Supabase project (using <code>supabase-schema.sql</code>) to sign in and sync your notebook across devices.
+      <h3 id="syncDialogTitle" class="dialog-title">Folio Account</h3>
+      <p class="dialog-sub" id="accountSubtitle">
+        Sign in to keep your personal notebooks, tasks, and journal entries separate on this device or synced to Supabase.
       </p>
 
-      <div class="sync-status-banner" id="syncStatusBanner">Status: Local-only mode</div>
+      <div class="sync-status-banner hidden" id="authErrorBanner"></div>
 
-      <label class="dialog-label">
-        <span>Supabase Project URL</span>
-        <input type="url" id="sbUrlInput" class="dialog-input" placeholder="https://your-project.supabase.co">
-      </label>
-      <label class="dialog-label">
-        <span>Supabase Anon Key</span>
-        <input type="password" id="sbKeyInput" class="dialog-input" placeholder="eyJ...">
-      </label>
+      <!-- Signed-Out View (Login / Create Account) -->
+      <div id="localAuthView">
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="auth-tab active" id="authTabSignIn" role="tab" aria-selected="true">Sign In</button>
+          <button type="button" class="auth-tab" id="authTabSignUp" role="tab" aria-selected="false">Create Account</button>
+        </div>
 
-      <div id="syncAuthSignedOut">
-        <div class="auth-grid">
+        <form id="localAuthForm">
+          <label class="dialog-label hidden" id="authNameField">
+            <span>Display Name</span>
+            <input type="text" id="authNameInput" class="dialog-input" placeholder="e.g., Alex" maxlength="32">
+          </label>
           <label class="dialog-label">
             <span>Email</span>
-            <input type="email" id="sbEmailInput" class="dialog-input" placeholder="you@example.com">
+            <input type="email" id="authEmailInput" class="dialog-input" placeholder="you@example.com" required>
           </label>
           <label class="dialog-label">
             <span>Password</span>
-            <input type="password" id="sbPasswordInput" class="dialog-input" placeholder="••••••••">
+            <input type="password" id="authPasswordInput" class="dialog-input" placeholder="At least 4 characters" minlength="4" required>
           </label>
+          <div class="dialog-actions">
+            <button type="button" class="btn-ghost-sm" id="closeSyncDialogBtn">Continue as Guest</button>
+            <button type="submit" class="btn-ink btn-sm" id="authSubmitBtn">Sign In</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Signed-In Profile View -->
+      <div id="localProfileView" class="hidden">
+        <div class="profile-card">
+          <span class="profile-avatar-lg" id="profileAvatarLg">A</span>
+          <div>
+            <div class="profile-name" id="profileNameText">Alex</div>
+            <div class="profile-email" id="profileEmailText">alex@example.com</div>
+          </div>
         </div>
         <div class="dialog-actions">
-          <button type="button" class="btn-ghost-sm" id="sbSignUpBtn">Sign Up</button>
-          <button type="button" class="btn-ink btn-sm" id="sbSignInBtn">Sign In &amp; Sync</button>
+          <button type="button" class="btn-ghost-sm" id="localSignOutBtn">Sign Out</button>
+          <button type="button" class="btn-ink btn-sm" id="profileDoneBtn">Done</button>
         </div>
       </div>
 
-      <div id="syncAuthSignedIn" class="hidden">
-        <p class="signed-in-text">Signed in as <strong id="sbUserEmail"></strong></p>
-        <div class="dialog-actions">
-          <button type="button" class="btn-ghost-sm" id="sbSignOutBtn">Sign Out</button>
-          <button type="button" class="btn-ghost-sm" id="sbPullBtn">Pull from Cloud</button>
-          <button type="button" class="btn-ink btn-sm" id="sbPushBtn">Push to Cloud</button>
-        </div>
-      </div>
+      <!-- Optional Cloud Sync (Supabase) -->
+      <details class="cloud-details">
+        <summary class="cloud-summary">
+          <span>Cloud Sync (Optional Supabase)</span>
+          <span class="sync-status-pill" id="syncStatusBanner">Local</span>
+        </summary>
+        <div class="cloud-body">
+          <label class="dialog-label">
+            <span>Supabase Project URL</span>
+            <input type="url" id="sbUrlInput" class="dialog-input" placeholder="https://your-project.supabase.co">
+          </label>
+          <label class="dialog-label">
+            <span>Supabase Anon Key</span>
+            <input type="password" id="sbKeyInput" class="dialog-input" placeholder="eyJ...">
+          </label>
 
-      <div class="dialog-footer-close">
-        <button type="button" class="btn-link-muted" id="closeSyncDialogBtn">Close</button>
-      </div>
+          <div id="syncAuthSignedOut">
+            <div class="auth-grid">
+              <label class="dialog-label">
+                <span>Cloud Email</span>
+                <input type="email" id="sbEmailInput" class="dialog-input" placeholder="you@example.com">
+              </label>
+              <label class="dialog-label">
+                <span>Cloud Password</span>
+                <input type="password" id="sbPasswordInput" class="dialog-input" placeholder="••••••••">
+              </label>
+            </div>
+            <div class="dialog-actions">
+              <button type="button" class="btn-ghost-sm" id="sbSignUpBtn">Cloud Sign Up</button>
+              <button type="button" class="btn-ink btn-sm" id="sbSignInBtn">Connect &amp; Sync</button>
+            </div>
+          </div>
+
+          <div id="syncAuthSignedIn" class="hidden">
+            <p class="signed-in-text">Cloud linked: <strong id="sbUserEmail"></strong></p>
+            <div class="dialog-actions">
+              <button type="button" class="btn-ghost-sm" id="sbSignOutBtn">Disconnect</button>
+              <button type="button" class="btn-ghost-sm" id="sbPullBtn">Pull</button>
+              <button type="button" class="btn-ink btn-sm" id="sbPushBtn">Push</button>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
   </dialog>
 
