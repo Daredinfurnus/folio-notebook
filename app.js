@@ -462,6 +462,9 @@
     authHeroBook: document.getElementById('authHeroBook'),
     heroBookTitle: document.getElementById('heroBookTitle'),
     heroBookSub: document.getElementById('heroBookSub'),
+    heroPagePaperLabel: document.getElementById('heroPagePaperLabel'),
+    heroPageTitle: document.getElementById('heroPageTitle'),
+    heroPageNote: document.getElementById('heroPageNote'),
     landingAuthCard: document.getElementById('landingAuthCard'),
     landingAuthError: document.getElementById('landingAuthError'),
     landingTabSignIn: document.getElementById('landingTabSignIn'),
@@ -482,7 +485,9 @@
     skipOnboardBtn: document.getElementById('skipOnboardBtn'),
 
     onboardCustomCard: document.getElementById('onboardCustomCard'),
+    onboardCoverGroup: document.getElementById('onboardCoverGroup'),
     onboardCoverChoices: document.getElementById('onboardCoverChoices'),
+    onboardPaperGroup: document.getElementById('onboardPaperGroup'),
     onboardPaperSelect: document.getElementById('onboardPaperSelect'),
     onboardFontSelect: document.getElementById('onboardFontSelect'),
     onboardAiKeyInput: document.getElementById('onboardAiKeyInput'),
@@ -2904,7 +2909,64 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     el.onboardCoverChoices.innerHTML = el.coverChoices.innerHTML;
   }
 
+  let heroCloseTimer = null;
+
+  function syncHeroBookPreview() {
+    if (el.heroPagePaperLabel && el.onboardPaperSelect) {
+      const opt = el.onboardPaperSelect.options[el.onboardPaperSelect.selectedIndex];
+      el.heroPagePaperLabel.textContent = opt ? opt.textContent : 'Ruled Lines';
+    }
+    if (el.heroPageTitle) {
+      const entered = el.onboardNameInput ? el.onboardNameInput.value.trim() : '';
+      el.heroPageTitle.textContent = entered || (state.notebookName !== 'All Lists' ? state.notebookName : 'Daily Focus');
+    }
+    if (el.heroPageNote) {
+      const topic = el.onboardTopicInput ? el.onboardTopicInput.value.trim() : '';
+      el.heroPageNote.textContent = topic || 'Quiet progress on paper.';
+    }
+  }
+
+  function openHeroBookPreview(withFlipSound = true) {
+    if (heroCloseTimer) {
+      clearTimeout(heroCloseTimer);
+      heroCloseTimer = null;
+    }
+    syncHeroBookPreview();
+    const wasOpen = el.authHeroBook.classList.contains('is-open');
+    el.authHeroBook.classList.add('is-open');
+    if (!wasOpen && withFlipSound) {
+      playPageFlipSound('next');
+    }
+  }
+
+  function triggerHeroLeafWave() {
+    openHeroBookPreview(false);
+    el.authHeroBook.classList.remove('is-flipping-wave');
+    void el.authHeroBook.offsetWidth;
+    el.authHeroBook.classList.add('is-flipping-wave');
+    playPageFlipSound('next');
+  }
+
+  function closeHeroBookPreview() {
+    if (heroCloseTimer) {
+      clearTimeout(heroCloseTimer);
+      heroCloseTimer = null;
+    }
+    el.authHeroBook.classList.remove('is-open', 'is-flipping-wave');
+  }
+
+  function scheduleCloseHeroBook(delay = 340) {
+    if (heroCloseTimer) clearTimeout(heroCloseTimer);
+    heroCloseTimer = setTimeout(() => {
+      const active = document.activeElement;
+      if (active === el.onboardPaperSelect || active === el.onboardFontSelect) return;
+      if (el.onboardPaperGroup && el.onboardPaperGroup.matches(':hover')) return;
+      closeHeroBookPreview();
+    }, delay);
+  }
+
   function showAuthLanding(startStage = 'signin') {
+    closeHeroBookPreview();
     el.authLanding.classList.remove('hidden', 'fading-out', 'book-gliding-center');
     el.landingAuthError.classList.add('hidden');
     el.landingAuthCard.classList.toggle('hidden', startStage !== 'signin');
@@ -3084,36 +3146,53 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     el.onboardPaperSelect.value = state.theme.paper || 'ruled';
     el.onboardFontSelect.value = state.theme.font || 'serif';
     el.onboardAiKeyInput.value = getAiKey();
+    syncHeroBookPreview();
     applyThemeAndAudio();
   });
 
   // Step 2: Customize & AI Tailor
+  el.onboardCoverGroup.addEventListener('mouseenter', () => closeHeroBookPreview());
   el.onboardCoverChoices.addEventListener('click', (e) => {
     const btn = e.target.closest('.cover-chip');
     if (!btn) return;
+    closeHeroBookPreview();
     state.theme.cover = btn.dataset.cover;
     saveState();
     applyThemeAndAudio();
   });
 
+  el.onboardPaperGroup.addEventListener('mouseenter', () => openHeroBookPreview(true));
+  el.onboardPaperGroup.addEventListener('focusin', () => openHeroBookPreview(true));
+  el.onboardPaperGroup.addEventListener('mouseleave', () => scheduleCloseHeroBook(340));
+  el.onboardPaperGroup.addEventListener('focusout', () => scheduleCloseHeroBook(220));
+
+  el.onboardPaperSelect.addEventListener('mousedown', () => openHeroBookPreview(true));
+  el.onboardFontSelect.addEventListener('mousedown', () => openHeroBookPreview(true));
+
   el.onboardPaperSelect.addEventListener('change', (e) => {
     state.theme.paper = e.target.value;
     saveState();
     applyThemeAndAudio();
+    syncHeroBookPreview();
+    triggerHeroLeafWave();
   });
 
   el.onboardFontSelect.addEventListener('change', (e) => {
     state.theme.font = e.target.value;
     saveState();
     applyThemeAndAudio();
+    syncHeroBookPreview();
+    triggerHeroLeafWave();
   });
 
   el.onboardBackBtn.addEventListener('click', () => {
+    closeHeroBookPreview();
     el.onboardCustomCard.classList.add('hidden');
     el.onboardNameCard.classList.remove('hidden');
   });
 
   el.tailorFinishBtn.addEventListener('click', async () => {
+    closeHeroBookPreview();
     const title = el.onboardNameInput.value.trim() || 'My Notebook';
     const topic = el.onboardTopicInput.value.trim();
     const keyVal = el.onboardAiKeyInput.value.trim();

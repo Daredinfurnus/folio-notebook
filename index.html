@@ -16,14 +16,42 @@
       <!-- Left 3D Hero Book (stays on left during Sign In, glides to center after Sign In) -->
       <div class="auth-book-stage" id="authBookStage">
         <div class="hero-book" id="authHeroBook">
-          <div class="shelf-book-spine hero-book-spine" id="heroBookSpine"></div>
-          <div class="shelf-book-face hero-book-face">
-            <div class="shelf-book-motif"></div>
-            <div>
-              <div class="hero-book-kicker">Personal Notebook</div>
-              <div class="shelf-book-name" id="heroBookTitle">Folio</div>
-              <div class="shelf-book-meta" id="heroBookSub">Tasks &amp; Journal</div>
+          <div class="hero-book-back"></div>
+          <div class="hero-book-rings" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div class="hero-pages-stack" id="heroPagesStack" aria-hidden="true">
+            <div class="hero-page hero-page-base">
+              <div class="hero-page-kicker" id="heroPagePaperLabel">Ruled Lines</div>
+              <div class="hero-page-title" id="heroPageTitle">Daily Focus</div>
+              <div class="hero-page-lines">
+                <div class="hero-page-line"><span class="hero-check"></span><span>Plan key blocks</span></div>
+                <div class="hero-page-line"><span class="hero-check done"></span><span>Review morning notes</span></div>
+                <div class="hero-page-line"><span class="hero-check"></span><span>Evening reflection</span></div>
+              </div>
+              <div class="hero-page-note" id="heroPageNote">Quiet progress on paper.</div>
             </div>
+            <div class="hero-page hero-page-leaf leaf-3">
+              <div class="hero-leaf-lines"></div>
+            </div>
+            <div class="hero-page hero-page-leaf leaf-2">
+              <div class="hero-leaf-lines"></div>
+            </div>
+            <div class="hero-page hero-page-leaf leaf-1">
+              <div class="hero-leaf-lines"></div>
+            </div>
+          </div>
+          <div class="hero-book-cover" id="heroBookCover">
+            <div class="shelf-book-spine hero-book-spine" id="heroBookSpine"></div>
+            <div class="shelf-book-face hero-book-face">
+              <div class="shelf-book-motif"></div>
+              <div>
+                <div class="hero-book-kicker">Personal Notebook</div>
+                <div class="shelf-book-name" id="heroBookTitle">Folio</div>
+                <div class="shelf-book-meta" id="heroBookSub">Tasks &amp; Journal</div>
+              </div>
+            </div>
+            <div class="hero-cover-inside" aria-hidden="true"></div>
           </div>
         </div>
       </div>
@@ -107,12 +135,12 @@
           <div class="onboard-step-tag">Step 2 of 2 · Customize &amp; AI Tailor</div>
           <h2 class="onboard-heading">Make it yours</h2>
 
-          <div class="theme-group">
+          <div class="theme-group" id="onboardCoverGroup">
             <div class="section-caption">Cover &amp; Accent</div>
             <div class="cover-choices compact-choices" id="onboardCoverChoices"></div>
           </div>
 
-          <div class="theme-group">
+          <div class="theme-group" id="onboardPaperGroup">
             <div class="section-caption">Paper &amp; Ink Font</div>
             <div class="onboard-select-row">
               <select id="onboardPaperSelect" class="dialog-input" aria-label="Paper style">
