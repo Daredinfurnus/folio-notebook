@@ -1,27 +1,29 @@
 :root {
-  --desk-bg: #f1f4f8;
-  --bar-bg: rgba(255, 255, 255, 0.94);
-  --binder-outer: #b8ddfb;
-  --binder-inner: #9bc8f0;
-  --binder-border: rgba(114, 166, 214, 0.45);
-  --binder-stitch: rgba(255, 255, 255, 0.55);
-  --paper: #fdfbf6;
-  --paper-edge: #efe9dc;
-  --ink: #24211c;
-  --ink-soft: #5b544b;
-  --ink-muted: #8a8175;
-  --rule-line: rgba(130, 120, 105, 0.16);
-  --dot-color: rgba(130, 120, 105, 0.28);
-  --border: #e1d9c9;
-  --border-strong: #c9bea9;
-  --prompt-bg: linear-gradient(135deg, #f5f2ea 0%, #eef4fa 100%);
+  --desk-bg: #eb2939;
+  --bar-bg: rgba(255, 255, 255, 0.96);
+  --binder-outer: #f8f6f2;
+  --binder-inner: #eae6de;
+  --binder-border: rgba(24, 22, 22, 0.16);
+  --binder-stitch: rgba(225, 38, 55, 0.28);
+  --paper: #fdfcf9;
+  --paper-edge: #ebe6dc;
+  --ink: #1a1818;
+  --ink-soft: #564f4c;
+  --ink-muted: #867e79;
+  --rule-line: rgba(130, 120, 115, 0.16);
+  --dot-color: rgba(130, 120, 115, 0.28);
+  --border: #e3ddd3;
+  --border-strong: #c9c0b5;
+  --prompt-bg: linear-gradient(135deg, #fbfaf8 0%, #fdf1f2 100%);
   --card-surface: #ffffff;
 
-  --accent-terracotta: #b84a39;
+  --accent-terracotta: #d92334;
   --accent-forest: #3b6e52;
-  --accent-cobalt: #355c7d;
+  --accent-cobalt: #c41d2e;
   --accent-ochre: #b07521;
-  --accent-sky: #2f7ec7;
+  --accent: #e12637;
+  --accent-soft: rgba(225, 38, 55, 0.12);
+  --accent-ring: rgba(225, 38, 55, 0.42);
 
   --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -31,35 +33,72 @@
 }
 
 /* Cover Themes */
+body[data-cover='crimson'] {
+  --desk-bg: #eb2939;
+  --binder-outer: #f8f6f2;
+  --binder-inner: #eae6de;
+  --binder-border: rgba(24, 22, 22, 0.16);
+  --binder-stitch: rgba(225, 38, 55, 0.28);
+  --prompt-bg: linear-gradient(135deg, #fbfaf8 0%, #fdf1f2 100%);
+  --accent: #e12637;
+  --accent-soft: rgba(225, 38, 55, 0.12);
+  --accent-ring: rgba(225, 38, 55, 0.42);
+  --accent-terracotta: #d92334;
+  --accent-cobalt: #c41d2e;
+}
+
 body[data-cover='sky'] {
+  --desk-bg: #f1f4f8;
   --binder-outer: #b8ddfb;
   --binder-inner: #9bc8f0;
   --binder-border: rgba(114, 166, 214, 0.5);
+  --binder-stitch: rgba(255, 255, 255, 0.55);
+  --prompt-bg: linear-gradient(135deg, #f5f2ea 0%, #eef4fa 100%);
+  --accent: #2f7ec7;
+  --accent-soft: rgba(47, 126, 199, 0.14);
+  --accent-ring: rgba(47, 126, 199, 0.42);
+  --accent-cobalt: #355c7d;
 }
 
 body[data-cover='sage'] {
+  --desk-bg: #eff3ef;
   --binder-outer: #c5dec9;
   --binder-inner: #9ec4a6;
   --binder-border: rgba(96, 146, 108, 0.45);
+  --accent: #3b6e52;
+  --accent-soft: rgba(59, 110, 82, 0.13);
+  --accent-ring: rgba(59, 110, 82, 0.4);
 }
 
 body[data-cover='leather'] {
+  --desk-bg: #f4efe8;
   --binder-outer: #d7b28a;
   --binder-inner: #b88b5e;
   --binder-border: rgba(130, 88, 49, 0.45);
+  --accent: #a85432;
+  --accent-soft: rgba(168, 84, 50, 0.13);
+  --accent-ring: rgba(168, 84, 50, 0.4);
 }
 
 body[data-cover='rose'] {
+  --desk-bg: #f8eff2;
   --binder-outer: #f2ccd4;
   --binder-inner: #dfa6b2;
   --binder-border: rgba(182, 108, 124, 0.45);
+  --accent: #c74b68;
+  --accent-soft: rgba(199, 75, 104, 0.13);
+  --accent-ring: rgba(199, 75, 104, 0.4);
 }
 
 body[data-cover='charcoal'] {
+  --desk-bg: #eceef2;
   --binder-outer: #4b525d;
   --binder-inner: #333942;
   --binder-border: rgba(30, 35, 42, 0.7);
   --binder-stitch: rgba(255, 255, 255, 0.25);
+  --accent: #d92334;
+  --accent-soft: rgba(217, 35, 52, 0.12);
+  --accent-ring: rgba(217, 35, 52, 0.4);
 }
 
 /* Paper Theme: Evening Ink (Dark Mode) */
@@ -92,8 +131,8 @@ body {
   min-height: 100%;
   background: var(--desk-bg);
   background-image:
-    radial-gradient(circle at 15% 15%, rgba(255, 255, 255, 0.45) 0%, transparent 45%),
-    radial-gradient(circle at 85% 85%, rgba(184, 221, 251, 0.25) 0%, transparent 50%);
+    radial-gradient(circle at 15% 12%, rgba(255, 255, 255, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 85% 88%, rgba(0, 0, 0, 0.14) 0%, transparent 50%);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -217,8 +256,8 @@ body[data-paper='evening'] {
 }
 
 .list-tab.active {
-  background: rgba(47, 126, 199, 0.14);
-  border-color: rgba(47, 126, 199, 0.35);
+  background: var(--accent-soft);
+  border-color: var(--accent-ring);
   color: var(--ink);
   font-weight: 600;
 }
@@ -257,7 +296,7 @@ body[data-paper='evening'] {
 
 .search-input:focus {
   width: 225px;
-  border-color: var(--accent-sky);
+  border-color: var(--accent);
 }
 
 .search-input::-webkit-search-cancel-button,
@@ -354,7 +393,7 @@ body[data-paper='evening'] {
 
 .icon-btn-pill:hover {
   color: var(--ink);
-  border-color: var(--accent-sky);
+  border-color: var(--accent);
 }
 
 .sync-dot {
@@ -503,8 +542,8 @@ body[data-paper='evening'] {
 
 .rail-page-tab.active {
   background: var(--card-surface);
-  border-color: rgba(47, 126, 199, 0.45);
-  box-shadow: 0 2px 6px rgba(47, 126, 199, 0.12);
+  border-color: var(--accent-ring);
+  box-shadow: 0 2px 6px var(--accent-soft);
 }
 
 .rail-page-num-row {
@@ -517,7 +556,7 @@ body[data-paper='evening'] {
 }
 
 .rail-page-tab.active .rail-page-num-row {
-  color: var(--accent-sky);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -1153,13 +1192,13 @@ body[data-paper='blank'] .substep-add-form {
 }
 
 .week-day.active .week-day-num {
-  background: var(--accent-sky);
+  background: var(--accent);
   color: #fff;
   font-weight: 600;
 }
 
 .week-day.today .week-day-num {
-  outline: 1.5px solid var(--accent-sky);
+  outline: 1.5px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -1276,7 +1315,7 @@ body[data-paper='evening'] .prompt-tag {
 }
 
 .btn-chip-sm:hover {
-  border-color: var(--accent-sky);
+  border-color: var(--accent);
   color: var(--ink);
 }
 
@@ -1526,12 +1565,12 @@ body[data-paper='evening'] .polaroid-card {
 }
 
 .cal-cell.today {
-  border-color: var(--accent-sky);
+  border-color: var(--accent);
 }
 
 .cal-cell.selected {
-  background: rgba(47, 126, 199, 0.14);
-  border-color: var(--accent-sky);
+  background: var(--accent-soft);
+  border-color: var(--accent);
   font-weight: 700;
 }
 
@@ -1735,8 +1774,8 @@ body[data-paper='evening'] .polaroid-card {
 
 .cover-chip.selected,
 .paper-chip.selected {
-  border-color: var(--accent-sky);
-  box-shadow: 0 0 0 2px rgba(47, 126, 199, 0.2);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
   font-weight: 600;
 }
 

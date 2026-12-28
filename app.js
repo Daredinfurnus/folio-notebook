@@ -94,7 +94,8 @@
       currentTaskId: firstTaskId,
       activityDates: [today],
       soundEnabled: true,
-      theme: { cover: 'sky', paper: 'ruled' },
+      themeVersion: 2,
+      theme: { cover: 'crimson', paper: 'ruled' },
       lists: [
         { id: personalId, name: 'Personal', color: '#b84a39', createdAt: now - 3000 },
         { id: workId, name: 'Work', color: '#355c7d', createdAt: now - 2000 },
@@ -175,13 +176,15 @@
         return createStarterState();
       }
       const tasks = parsed.tasks.map(normalizeTask);
+      const isUpgradedTheme = parsed.themeVersion >= 2;
       return {
         activeListFilter: typeof parsed.activeListFilter === 'string' ? parsed.activeListFilter : 'all',
         currentTaskId: parsed.currentTaskId || (tasks[0]?.id ?? null),
         activityDates: Array.isArray(parsed.activityDates) ? parsed.activityDates : [toLocalISODate()],
         soundEnabled: parsed.soundEnabled !== false,
+        themeVersion: 2,
         theme: {
-          cover: parsed.theme?.cover || 'sky',
+          cover: isUpgradedTheme ? (parsed.theme?.cover || 'crimson') : 'crimson',
           paper: parsed.theme?.paper || 'ruled'
         },
         lists: parsed.lists,
