@@ -116,8 +116,8 @@ body[data-cover='linen'] {
 
 body[data-cover='archivist'] {
   --desk-bg: #2c353d;
-  --binder-outer: #6f7769;
-  --binder-inner: #52594d;
+  --binder-outer: #5c6356;
+  --binder-inner: #454b41;
   --binder-border: rgba(196, 164, 124, 0.45);
   --binder-stitch: rgba(196, 164, 124, 0.42);
   --prompt-bg: linear-gradient(135deg, #f4f2ec 0%, #ece7db 100%);
@@ -3626,9 +3626,7 @@ body[data-paper='french'] .hero-page::before {
 
 body[data-cover='charcoal'] .hero-book-face,
 body[data-cover='archivist'] .hero-book-face,
-body[data-cover='driedrose'] .hero-book-face,
 body[data-cover='cobalt'] .hero-book-face,
-body[data-cover='terracotta'] .hero-book-face,
 body[data-cover='espresso'] .hero-book-face {
   color: #f8f5ef;
 }
@@ -3758,5 +3756,90 @@ body[data-cover='espresso'] .hero-book-face {
   .hero-book {
     width: 210px;
     height: 280px;
+  }
+}
+
+/* Archival Stationery Print Styles */
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+  }
+
+  .auth-landing,
+  .top-bar,
+  .inline-list-bar,
+  .page-rail,
+  .rail-backdrop,
+  .shelf-stage,
+  .book-flip-stage,
+  .page-turn-btn,
+  .ai-anchor,
+  .sticker-picker,
+  .page-actions-right,
+  .substep-add-form,
+  .substep-remove,
+  .polaroid-remove,
+  .sticker-clear-btn,
+  .wall-cal-nav,
+  #copyWeeklyDigestBtn,
+  .right-footer-row,
+  .toast,
+  dialog {
+    display: none !important;
+  }
+
+  .app-shell,
+  .workspace,
+  .notebook-stage {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: auto !important;
+  }
+
+  .binder-cover {
+    box-shadow: none !important;
+    border: 1px solid #d5cfc6 !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .binder-cover::before,
+  .binder-spine,
+  .wall-cal-clip {
+    display: none !important;
+  }
+
+  .binder-spread {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 16px !important;
+  }
+
+  .notebook-page,
+  .wall-cal-sheet,
+  .wall-review-card {
+    box-shadow: none !important;
+    border: 1px solid #d8d2c7 !important;
+    background-color: var(--paper) !important;
+    min-height: auto !important;
+  }
+
+  .subchecklist-box,
+  .substep-row,
+  .prompt-card,
+  .polaroid-card,
+  .wall-cal-week,
+  .digest-entry,
+  .cal-day-item {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }

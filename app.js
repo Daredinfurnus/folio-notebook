@@ -270,14 +270,14 @@
     rose: { outer: '#f2ccd4', inner: '#dfa6b2', border: 'rgba(182, 108, 124, 0.45)', accent: '#c74b68', dark: false },
     charcoal: { outer: '#4b525d', inner: '#333942', border: 'rgba(30, 35, 42, 0.7)', accent: '#d92334', dark: true },
     linen: { outer: '#f7f3ee', inner: '#dfd6cb', border: 'rgba(107, 98, 91, 0.35)', accent: '#6b625b', dark: false },
-    archivist: { outer: '#6f7769', inner: '#52594d', border: 'rgba(196, 164, 124, 0.45)', accent: '#9a7446', dark: true },
+    archivist: { outer: '#5c6356', inner: '#454b41', border: 'rgba(196, 164, 124, 0.45)', accent: '#9a7446', dark: true },
     sandstone: { outer: '#d3b89e', inner: '#b89a7e', border: 'rgba(138, 110, 87, 0.45)', accent: '#8a6e57', dark: false },
-    driedrose: { outer: '#cfaaa2', inner: '#b08980', border: 'rgba(235, 215, 210, 0.4)', accent: '#9e5f58', dark: true },
+    driedrose: { outer: '#cfaaa2', inner: '#b08980', border: 'rgba(235, 215, 210, 0.4)', accent: '#9e5f58', dark: false },
     botanical: { outer: '#d8dcd6', inner: '#bcc3b8', border: 'rgba(96, 108, 56, 0.45)', accent: '#606c38', dark: false },
     poet: { outer: '#a3b8d1', inner: '#849cb9', border: 'rgba(74, 59, 50, 0.35)', accent: '#4c6b8f', dark: false },
     cobalt: { outer: '#2c4c77', inner: '#1a3150', border: 'rgba(255, 255, 255, 0.22)', accent: '#e63946', dark: true },
     matcha: { outer: '#cfe1b9', inner: '#afc994', border: 'rgba(113, 131, 85, 0.42)', accent: '#5e7442', dark: false },
-    terracotta: { outer: '#e07a5f', inner: '#c45f45', border: 'rgba(244, 241, 222, 0.35)', accent: '#d45d3f', dark: true },
+    terracotta: { outer: '#e07a5f', inner: '#c45f45', border: 'rgba(244, 241, 222, 0.35)', accent: '#d45d3f', dark: false },
     lavender: { outer: '#d8ccf0', inner: '#bfaee0', border: 'rgba(94, 75, 139, 0.35)', accent: '#5e4b8b', dark: false },
     espresso: { outer: '#463026', inner: '#2e1e17', border: 'rgba(212, 175, 55, 0.42)', accent: '#b38922', dark: true },
     nordic: { outer: '#eef3f7', inner: '#cfdbe4', border: 'rgba(43, 76, 101, 0.25)', accent: '#2b4c65', dark: false }
@@ -505,7 +505,15 @@
   let flipEndTimer = null;
   let toastTimer = null;
   let audioCtx = null;
+  let masterGainNode = null;
+  let hasUserAudioGesture = false;
   let photoRenderToken = 0;
+
+  function markAudioGesture() {
+    hasUserAudioGesture = true;
+  }
+  document.addEventListener('pointerdown', markAudioGesture, { once: true, capture: true });
+  document.addEventListener('keydown', markAudioGesture, { once: true, capture: true });
 
   const el = {
     authLanding: document.getElementById('authLanding'),
@@ -831,69 +839,87 @@
     return buffer;
   }
 
-  function playPageFlipSound(direction = 'next') {
-    if (!state.soundEnabled) return;
+  function syncMasterAudioGain() {
+    if (masterGainNode && audioCtx) {
+      masterGainNode.gain.setValueAtTime(state.soundEnabled ? 1 : 0, audioCtx.currentTime);
+    }
+  }
+
+  function getAudioOutput() {
+    if (!state.soundEnabled || !hasUserAudioGesture) return null;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
+    if (!AudioCtx) return null;
+    if (!audioCtx) {
+      audioCtx = new AudioCtx();
+      masterGainNode = audioCtx.createGain();
+      masterGainNode.gain.value = state.soundEnabled ? 1 : 0;
+      masterGainNode.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    syncMasterAudioGain();
+    return { ctx: audioCtx, out: masterGainNode };
+  }
+
+  function playPageFlipSound(direction = 'next') {
+    const audio = getAudioOutput();
+    if (!audio) return;
 
     try {
-      if (!audioCtx) audioCtx = new AudioCtx();
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
-
-      const now = audioCtx.currentTime;
-      const noiseBuffer = createPinkNoiseBuffer(audioCtx, 0.28);
+      const { ctx, out } = audio;
+      const now = ctx.currentTime;
+      const noiseBuffer = createPinkNoiseBuffer(ctx, 0.28);
 
       // 1. Subtle paper-corner lift / finger brush
-      const liftSrc = audioCtx.createBufferSource();
+      const liftSrc = ctx.createBufferSource();
       liftSrc.buffer = noiseBuffer;
-      const liftFilter = audioCtx.createBiquadFilter();
+      const liftFilter = ctx.createBiquadFilter();
       liftFilter.type = 'bandpass';
       liftFilter.frequency.setValueAtTime(2600, now);
       liftFilter.frequency.exponentialRampToValueAtTime(3400, now + 0.045);
       liftFilter.Q.setValueAtTime(1.8, now);
-      const liftGain = audioCtx.createGain();
+      const liftGain = ctx.createGain();
       liftGain.gain.setValueAtTime(0.001, now);
       liftGain.gain.linearRampToValueAtTime(0.09, now + 0.012);
       liftGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
       liftSrc.connect(liftFilter);
       liftFilter.connect(liftGain);
-      liftGain.connect(audioCtx.destination);
+      liftGain.connect(out);
       liftSrc.start(now, 0, 0.06);
 
       // 2. Smooth page arc & paper sweep
-      const sweepSrc = audioCtx.createBufferSource();
+      const sweepSrc = ctx.createBufferSource();
       sweepSrc.buffer = noiseBuffer;
-      const sweepFilter = audioCtx.createBiquadFilter();
+      const sweepFilter = ctx.createBiquadFilter();
       sweepFilter.type = 'bandpass';
       const startFreq = direction === 'next' ? 2100 : 1850;
       const endFreq = direction === 'next' ? 680 : 780;
       sweepFilter.frequency.setValueAtTime(startFreq, now + 0.035);
       sweepFilter.frequency.exponentialRampToValueAtTime(endFreq, now + 0.22);
       sweepFilter.Q.setValueAtTime(0.85, now + 0.035);
-      const sweepGain = audioCtx.createGain();
+      const sweepGain = ctx.createGain();
       sweepGain.gain.setValueAtTime(0.001, now + 0.035);
       sweepGain.gain.linearRampToValueAtTime(0.22, now + 0.095);
       sweepGain.gain.exponentialRampToValueAtTime(0.001, now + 0.235);
       sweepSrc.connect(sweepFilter);
       sweepFilter.connect(sweepGain);
-      sweepGain.connect(audioCtx.destination);
+      sweepGain.connect(out);
       sweepSrc.start(now + 0.035, 0.04, 0.21);
 
       // 3. Soft paper settle on the opposite page
-      const settleSrc = audioCtx.createBufferSource();
+      const settleSrc = ctx.createBufferSource();
       settleSrc.buffer = noiseBuffer;
-      const settleFilter = audioCtx.createBiquadFilter();
+      const settleFilter = ctx.createBiquadFilter();
       settleFilter.type = 'lowpass';
       settleFilter.frequency.setValueAtTime(340, now + 0.185);
-      const settleGain = audioCtx.createGain();
+      const settleGain = ctx.createGain();
       settleGain.gain.setValueAtTime(0.001, now + 0.185);
       settleGain.gain.linearRampToValueAtTime(0.11, now + 0.2);
       settleGain.gain.exponentialRampToValueAtTime(0.001, now + 0.255);
       settleSrc.connect(settleFilter);
       settleFilter.connect(settleGain);
-      settleGain.connect(audioCtx.destination);
+      settleGain.connect(out);
       settleSrc.start(now + 0.185, 0.12, 0.08);
     } catch {
       // Ignore autoplay restrictions
@@ -901,20 +927,16 @@
   }
 
   function playSfx(type = 'ui-click') {
-    if (!state.soundEnabled) return;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
+    const audio = getAudioOutput();
+    if (!audio) return;
 
     try {
-      if (!audioCtx) audioCtx = new AudioCtx();
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
-      const now = audioCtx.currentTime;
+      const { ctx, out } = audio;
+      const now = ctx.currentTime;
 
       if (type === 'ui-click') {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(980, now);
         osc.frequency.exponentialRampToValueAtTime(420, now + 0.028);
@@ -922,7 +944,7 @@
         gain.gain.linearRampToValueAtTime(0.04, now + 0.004);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(out);
         osc.start(now);
         osc.stop(now + 0.036);
         return;
@@ -930,8 +952,8 @@
 
       if (type === 'check-on') {
         [587.33, 880].forEach((freq, i) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
           const start = now + i * 0.042;
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(freq, start);
@@ -939,7 +961,7 @@
           gain.gain.linearRampToValueAtTime(0.065, start + 0.008);
           gain.gain.exponentialRampToValueAtTime(0.001, start + 0.13);
           osc.connect(gain);
-          gain.connect(audioCtx.destination);
+          gain.connect(out);
           osc.start(start);
           osc.stop(start + 0.14);
         });
@@ -947,8 +969,8 @@
       }
 
       if (type === 'check-off') {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(520, now);
         osc.frequency.exponentialRampToValueAtTime(320, now + 0.065);
@@ -956,15 +978,15 @@
         gain.gain.linearRampToValueAtTime(0.045, now + 0.006);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(out);
         osc.start(now);
         osc.stop(now + 0.08);
         return;
       }
 
       if (type === 'step-add') {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(1240, now);
         osc.frequency.exponentialRampToValueAtTime(660, now + 0.045);
@@ -972,36 +994,36 @@
         gain.gain.linearRampToValueAtTime(0.055, now + 0.005);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(out);
         osc.start(now);
         osc.stop(now + 0.06);
         return;
       }
 
       if (type === 'crumple') {
-        const noiseBuffer = createPinkNoiseBuffer(audioCtx, 0.36);
+        const noiseBuffer = createPinkNoiseBuffer(ctx, 0.36);
         [0, 0.065, 0.14].forEach((offset, i) => {
-          const src = audioCtx.createBufferSource();
+          const src = ctx.createBufferSource();
           src.buffer = noiseBuffer;
-          const filter = audioCtx.createBiquadFilter();
+          const filter = ctx.createBiquadFilter();
           filter.type = 'bandpass';
           filter.frequency.setValueAtTime(2500 - i * 480, now + offset);
           filter.Q.setValueAtTime(1.3, now + offset);
-          const gain = audioCtx.createGain();
+          const gain = ctx.createGain();
           gain.gain.setValueAtTime(0.001, now + offset);
           gain.gain.linearRampToValueAtTime(0.16 - i * 0.02, now + offset + 0.02);
           gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.13);
           src.connect(filter);
           filter.connect(gain);
-          gain.connect(audioCtx.destination);
+          gain.connect(out);
           src.start(now + offset, offset * 0.5, 0.15);
         });
         return;
       }
 
       if (type === 'book-open' || type === 'book-close') {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(type === 'book-open' ? 128 : 112, now);
         osc.frequency.exponentialRampToValueAtTime(type === 'book-open' ? 56 : 42, now + 0.13);
@@ -1009,7 +1031,7 @@
         gain.gain.linearRampToValueAtTime(0.11, now + 0.014);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(out);
         osc.start(now);
         osc.stop(now + 0.16);
         return;
@@ -1017,8 +1039,8 @@
 
       if (type === 'sparkle') {
         [523.25, 659.25, 783.99, 987.77].forEach((freq, i) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
           const start = now + i * 0.055;
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(freq, start);
@@ -1026,7 +1048,7 @@
           gain.gain.linearRampToValueAtTime(0.045, start + 0.012);
           gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
           osc.connect(gain);
-          gain.connect(audioCtx.destination);
+          gain.connect(out);
           osc.start(start);
           osc.stop(start + 0.26);
         });
@@ -2433,6 +2455,7 @@
 
   el.soundToggleBtn.addEventListener('click', () => {
     state.soundEnabled = !state.soundEnabled;
+    syncMasterAudioGain();
     saveState();
     applyThemeAndAudio();
     if (state.soundEnabled) playSfx('check-on');
