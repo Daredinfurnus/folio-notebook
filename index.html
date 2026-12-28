@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Folio — Ring-Bound Task &amp; Journal Notebook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-cover="sky" data-paper="ruled">
+  <div class="app-shell">
+    <!-- Top Header Navigation & Controls -->
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <button class="icon-btn mobile-rail-btn" id="openRailBtn" type="button" aria-label="Open page index">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/>
+          </svg>
+        </button>
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+              <path d="M9 8h6"/><path d="M9 12h4"/>
+            </svg>
+          </span>
+          <span class="brand-name">Folio</span>
+        </div>
+
+        <div class="mode-switch" role="group" aria-label="Notebook mode">
+          <button type="button" class="mode-btn active" id="modeNotebookBtn" data-mode="notebook">Pages</button>
+          <button type="button" class="mode-btn" id="modeCalendarBtn" data-mode="calendar">Calendar &amp; Review</button>
+        </div>
+
+        <nav class="list-tabs" id="listTabsNav" aria-label="Task lists"></nav>
+
+        <button class="btn-ghost-sm" id="newListBtn" type="button">+ New List</button>
+      </div>
+
+      <div class="top-bar-right">
+        <div class="search-wrap">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input
+            type="search"
+            id="searchInput"
+            class="search-input"
+            placeholder="Search tasks or journal… (/)"
+            aria-label="Search tasks and journal entries"
+          >
+          <button type="button" class="clear-search-btn hidden" id="clearSearchBtn" aria-label="Clear search">&times;</button>
+        </div>
+
+        <select id="statusFilterSelect" class="top-select" aria-label="Filter by status">
+          <option value="all">Status: All</option>
+          <option value="active">Active Only</option>
+          <option value="completed">Crossed Off</option>
+        </select>
+
+        <select id="priorityFilterSelect" class="top-select" aria-label="Filter by priority">
+          <option value="all">Priority: Any</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+
+        <button type="button" class="btn-ink" id="newTaskPageBtn">+ New Task Page</button>
+
+        <div class="top-utility-group">
+          <button type="button" class="icon-btn-pill" id="themeBtn" title="Customize cover & paper">
+            <span aria-hidden="true">🎨</span>
+            <span class="pill-label">Theme</span>
+          </button>
+          <button type="button" class="icon-btn-pill" id="soundToggleBtn" title="Toggle page-flip sound" aria-pressed="true">
+            <span id="soundIcon" aria-hidden="true">🔊</span>
+          </button>
+          <button type="button" class="icon-btn-pill sync-pill" id="syncBtn" title="Cloud Sync & Account">
+            <span class="sync-dot" id="syncDot" aria-hidden="true"></span>
+            <span id="syncPillLabel">Local</span>
+          </button>
+          <button type="button" class="btn-ghost-sm" id="exportBtn" title="Export JSON backup">Export</button>
+          <button type="button" class="btn-ghost-sm" id="importBtn" title="Import JSON backup">Import</button>
+          <input type="file" id="importFileInput" accept="application/json" hidden>
+        </div>
+      </div>
+    </header>
+
+    <!-- Inline New List Bar -->
+    <form class="inline-list-bar hidden" id="newListForm">
+      <label class="inline-bar-label">
+        <span>New List:</span>
+        <input type="text" id="newListNameInput" class="inline-bar-input" placeholder="e.g., Study, Fitness, Reading" maxlength="28" required>
+      </label>
+      <div class="swatch-row" id="newListSwatches" role="radiogroup" aria-label="List ink color">
+        <button type="button" class="swatch selected" data-color="#b84a39" style="--swatch:#b84a39" aria-label="Terracotta"></button>
+        <button type="button" class="swatch" data-color="#355c7d" style="--swatch:#355c7d" aria-label="Cobalt"></button>
+        <button type="button" class="swatch" data-color="#3b6e52" style="--swatch:#3b6e52" aria-label="Forest"></button>
+        <button type="button" class="swatch" data-color="#b07521" style="--swatch:#b07521" aria-label="Ochre"></button>
+        <button type="button" class="swatch" data-color="#6b4c7a" style="--swatch:#6b4c7a" aria-label="Plum"></button>
+      </div>
+      <div class="inline-bar-actions">
+        <button type="button" class="btn-ghost-sm" id="cancelNewListBtn">Cancel</button>
+        <button type="submit" class="btn-ink btn-sm">Create List</button>
+      </div>
+    </form>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <div class="rail-backdrop" id="railBackdrop" aria-hidden="true"></div>
+
+      <!-- Vertical Page Index Rail -->
+      <aside class="page-rail" id="pageRail" aria-label="Notebook page index">
+        <div class="rail-header">
+          <span class="rail-title">Pages</span>
+          <span class="rail-count" id="railCount">0</span>
+        </div>
+        <div class="rail-list" id="pageRailList"></div>
+        <div class="rail-footer" id="listActionsBox">
+          <button type="button" class="btn-link-muted hidden" id="renameListBtn">Rename list</button>
+          <button type="button" class="btn-link-muted danger hidden" id="deleteListBtn">Delete list</button>
+        </div>
+      </aside>
+
+      <!-- Open Ring-Bound Notebook -->
+      <main class="notebook-stage">
+        <div class="binder-cover" id="binderCover">
+          <!-- MODE 1: Task & Journal Two-Page Spread -->
+          <div class="binder-spread" id="binderSpread">
+            <div class="flip-overlay hidden" id="flipOverlay" aria-hidden="true"></div>
+
+            <!-- LEFT PAGE: Task Details, Sub-Checklist, Notes & Weekly Streak -->
+            <section class="notebook-page page-left" aria-label="Task page">
+              <div class="page-top-meta">
+                <div class="date-weather">
+                  <button type="button" class="mood-btn" id="moodToggleBtn" title="Switch weather / mood icon" aria-label="Switch mood icon">
+                    <span id="moodIcon">☀️</span>
+                  </button>
+                  <div>
+                    <div class="day-label" id="pageDayLabel">Monday</div>
+                    <div class="date-label" id="pageDateLabel">Dec 28, 2026</div>
+                  </div>
+                </div>
+
+                <div class="page-badge-group">
+                  <span class="page-counter" id="pageCounter">Page 1 of 1</span>
+                  <button type="button" class="icon-btn" id="deleteTaskPageBtn" title="Delete this task page" aria-label="Delete current task page">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Active Task View -->
+              <div class="left-task-content" id="leftTaskContent">
+                <div class="task-hero">
+                  <button type="button" class="task-check-btn" id="taskCheckBtn" aria-label="Cross off task" aria-pressed="false">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M20 6 9 17l-5-5"/>
+                    </svg>
+                  </button>
+                  <div class="task-title-block">
+                    <input
+                      type="text"
+                      id="taskTitleInput"
+                      class="task-title-input"
+                      placeholder="Write your task for this page…"
+                      maxlength="140"
+                      aria-label="Task title"
+                    >
+                    <div class="task-status-hint" id="taskStatusHint">Click the box to cross off this task</div>
+                  </div>
+                </div>
+
+                <div class="task-properties-line">
+                  <label class="prop-item">
+                    <span class="prop-label">List:</span>
+                    <select id="taskListSelect" class="prop-select" aria-label="Task list"></select>
+                  </label>
+                  <label class="prop-item">
+                    <span class="prop-label">Priority:</span>
+                    <select id="taskPrioritySelect" class="prop-select" aria-label="Task priority">
+                      <option value="high">High</option>
+                      <option value="medium">Medium</option>
+                      <option value="low">Low</option>
+                    </select>
+                  </label>
+                  <label class="prop-item">
+                    <span class="prop-label">Due:</span>
+                    <input type="date" id="taskDueInput" class="prop-date" aria-label="Due date">
+                  </label>
+                </div>
+
+                <!-- Interactive Sub-Checklist -->
+                <div class="subchecklist-section">
+                  <div class="subchecklist-header">
+                    <span class="section-caption">Action Steps</span>
+                    <div class="subprogress-wrap">
+                      <span class="subprogress-label" id="subprogressLabel">0/0</span>
+                      <div class="mini-bar" aria-hidden="true">
+                        <div class="mini-bar-fill" id="subprogressFill" style="width:0%"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <ul class="subchecklist-list" id="subchecklistList"></ul>
+                  <form class="substep-add-form" id="addStepForm">
+                    <span class="substep-plus" aria-hidden="true">+</span>
+                    <input
+                      type="text"
+                      id="newStepInput"
+                      class="substep-input"
+                      placeholder="Add a checkable step…"
+                      maxlength="100"
+                      aria-label="Add a checkable step"
+                    >
+                  </form>
+                </div>
+
+                <!-- Quick Notes -->
+                <div class="task-notes-area">
+                  <div class="section-caption">Notes</div>
+                  <textarea
+                    id="taskNoteInput"
+                    class="ruled-textarea task-note-textarea"
+                    rows="2"
+                    placeholder="Extra reminders or links…"
+                    aria-label="Task notes"
+                  ></textarea>
+                </div>
+              </div>
+
+              <!-- Empty Filtered View -->
+              <div class="left-empty-state hidden" id="leftEmptyState">
+                <h3>No matching task pages</h3>
+                <p>Clear your filters or add a new page to start writing.</p>
+                <div class="empty-actions">
+                  <button type="button" class="btn-ghost-sm" id="resetFiltersBtn">Reset Filters</button>
+                  <button type="button" class="btn-ink btn-sm" id="emptyNewPageBtn">+ New Task Page</button>
+                </div>
+              </div>
+
+              <!-- Weekly Activity & Streak Strip -->
+              <footer class="streak-footer">
+                <div class="week-strip" id="weekStrip" aria-label="Weekly activity"></div>
+                <div class="streak-label" id="streakLabel">0 Day Streak</div>
+                <p class="streak-sub" id="streakSub">Cross off a task or write a journal entry today to start your streak.</p>
+              </footer>
+
+              <button type="button" class="page-turn-btn page-turn-prev" id="prevPageBtn" aria-label="Flip to previous task page">
+                <span aria-hidden="true">←</span> Prev Page
+              </button>
+            </section>
+
+            <!-- CENTER SPINE WITH METALLIC RINGS -->
+            <div class="binder-spine" aria-hidden="true">
+              <div class="binder-ring"></div>
+              <div class="binder-ring"></div>
+              <div class="binder-ring"></div>
+              <div class="binder-ring"></div>
+            </div>
+
+            <!-- RIGHT PAGE: Prompt Card + Photo/Sticker Attachment + Ruled Journal -->
+            <section class="notebook-page page-right" aria-label="Journal page">
+              <div class="prompt-card">
+                <div class="prompt-card-top">
+                  <span class="prompt-tag" id="promptTitle">Daily Focus</span>
+                  <span class="prompt-time" id="journalTimeStamp">Not saved yet</span>
+                </div>
+                <p class="prompt-quote" id="promptText">
+                  Focus on one meaningful step at a time—clarity grows as you write it down.
+                </p>
+                <div class="prompt-actions">
+                  <button type="button" class="prompt-icon-btn" id="nextPromptBtn" title="Next reflection prompt" aria-label="Next reflection prompt">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>
+                    </svg>
+                  </button>
+                  <button type="button" class="prompt-icon-btn" id="likePromptBtn" title="Bookmark prompt" aria-label="Bookmark prompt">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                    </svg>
+                  </button>
+                  <button type="button" class="prompt-icon-btn" id="copyPromptBtn" title="Copy prompt into journal" aria-label="Copy prompt into journal">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Photo / Sticker Attachment Bar & Polaroid Preview -->
+              <div class="attachment-strip">
+                <div class="attachment-controls">
+                  <span class="section-caption">Page Journal</span>
+                  <div class="attach-btns">
+                    <button type="button" class="btn-chip-sm" id="uploadPhotoBtn" title="Upload or paste an image (Ctrl+V)">+ Photo</button>
+                    <input type="file" id="photoFileInput" accept="image/*" hidden>
+                    <button type="button" class="btn-chip-sm" id="toggleStickerPickerBtn" title="Add a stamp sticker">+ Sticker</button>
+                    <span class="page-sticker-badge hidden" id="pageStickerBadge">
+                      <span id="pageStickerIcon"></span>
+                      <button type="button" class="sticker-clear-btn" id="clearStickerBtn" aria-label="Remove sticker">&times;</button>
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Sticker Picker Popover -->
+                <div class="sticker-picker hidden" id="stickerPicker" role="menu" aria-label="Choose a page sticker">
+                  <button type="button" class="sticker-option" data-sticker="🌿 Botanical">🌿 Botanical</button>
+                  <button type="button" class="sticker-option" data-sticker="☕ Coffee Break">☕ Coffee Break</button>
+                  <button type="button" class="sticker-option" data-sticker="⭐ Milestone">⭐ Milestone</button>
+                  <button type="button" class="sticker-option" data-sticker="📚 Deep Focus">📚 Deep Focus</button>
+                  <button type="button" class="sticker-option" data-sticker="✨ Spark">✨ Spark</button>
+                  <button type="button" class="sticker-option" data-sticker="🎯 Priority">🎯 Priority</button>
+                </div>
+
+                <!-- Polaroid Attachment -->
+                <figure class="polaroid-card hidden" id="polaroidCard">
+                  <button type="button" class="polaroid-remove-btn" id="removePhotoBtn" aria-label="Remove photo">&times;</button>
+                  <img id="polaroidImg" class="polaroid-img" alt="Attached page snapshot">
+                  <input
+                    type="text"
+                    id="polaroidCaptionInput"
+                    class="polaroid-caption"
+                    placeholder="Add photo caption…"
+                    maxlength="60"
+                    aria-label="Photo caption"
+                  >
+                </figure>
+              </div>
+
+              <div class="journal-area">
+                <textarea
+                  id="journalTextarea"
+                  class="ruled-textarea journal-textarea"
+                  placeholder="Write how this task went, blockers, or any thoughts on your mind today… (Paste an image anytime with Ctrl+V)"
+                  aria-label="Journal entry for this task page"
+                ></textarea>
+              </div>
+
+              <div class="right-footer-row">
+                <label class="location-wrap">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+                  </svg>
+                  <input
+                    type="text"
+                    id="locationInput"
+                    class="location-input"
+                    placeholder="Where are you writing from? (e.g., Desk, Café, Home)"
+                    maxlength="60"
+                    aria-label="Writing location"
+                  >
+                </label>
+
+                <button type="button" class="page-turn-btn page-turn-next" id="nextPageBtn" aria-label="Flip to next task page">
+                  Next Page <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <!-- MODE 2: Calendar & Monthly Review Spread -->
+          <div class="binder-spread hidden" id="calendarSpread">
+            <!-- LEFT PAGE: Interactive Monthly Calendar -->
+            <section class="notebook-page page-left" aria-label="Monthly calendar">
+              <div class="calendar-header">
+                <button type="button" class="page-turn-btn" id="prevMonthBtn" aria-label="Previous month">←</button>
+                <div>
+                  <h2 class="cal-title" id="calendarMonthTitle">December 2026</h2>
+                  <div class="cal-subtitle">Select a date to inspect its pages</div>
+                </div>
+                <button type="button" class="page-turn-btn" id="nextMonthBtn" aria-label="Next month">→</button>
+              </div>
+
+              <div class="cal-weekdays" aria-hidden="true">
+                <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+              </div>
+              <div class="cal-grid" id="calendarGrid"></div>
+
+              <div class="cal-day-detail">
+                <div class="section-caption" id="selectedDayCaption">Activity on Dec 28</div>
+                <ul class="cal-day-list" id="selectedDayList"></ul>
+              </div>
+            </section>
+
+            <div class="binder-spine" aria-hidden="true">
+              <div class="binder-ring"></div>
+              <div class="binder-ring"></div>
+              <div class="binder-ring"></div>
+              <div class="binder-ring"></div>
+            </div>
+
+            <!-- RIGHT PAGE: Weekly & Monthly Digest -->
+            <section class="notebook-page page-right" aria-label="Weekly review digest">
+              <div class="review-header">
+                <div>
+                  <div class="section-caption">Notebook Review</div>
+                  <h2 class="cal-title">Weekly &amp; Monthly Summary</h2>
+                </div>
+                <button type="button" class="btn-ink btn-sm" id="copyWeeklyDigestBtn">Copy Digest</button>
+              </div>
+
+              <div class="review-stats-row" id="reviewStatsRow">
+                <div class="stat-pill"><strong id="statTotalTasks">0</strong><span>Total Pages</span></div>
+                <div class="stat-pill"><strong id="statCompletedTasks">0</strong><span>Crossed Off</span></div>
+                <div class="stat-pill"><strong id="statJournalCount">0</strong><span>Journaled</span></div>
+                <div class="stat-pill"><strong id="statStreak">0</strong><span>Day Streak</span></div>
+              </div>
+
+              <div class="digest-box">
+                <div class="section-caption">Last 7 Days — Compiled Entries</div>
+                <div class="digest-content" id="weeklyDigestContent"></div>
+              </div>
+
+              <div class="right-footer-row">
+                <span class="hint-text">Click any task in the digest to jump straight to its page.</span>
+                <button type="button" class="page-turn-btn" id="backToNotebookBtn">Back to Pages →</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Rename List Dialog -->
+  <dialog class="ink-dialog" id="renameListDialog" aria-labelledby="renameDialogTitle">
+    <form method="dialog" class="dialog-form" id="renameListForm">
+      <h3 id="renameDialogTitle" class="dialog-title">Rename List</h3>
+      <label class="dialog-label">
+        <span>List name</span>
+        <input type="text" id="renameListInput" class="dialog-input" maxlength="28" required>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="btn-ghost-sm" id="cancelRenameBtn">Cancel</button>
+        <button type="submit" class="btn-ink btn-sm">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Theme Customization Dialog -->
+  <dialog class="ink-dialog" id="themeDialog" aria-labelledby="themeDialogTitle">
+    <div class="dialog-form">
+      <h3 id="themeDialogTitle" class="dialog-title">Customize Notebook</h3>
+
+      <div class="theme-group">
+        <div class="section-caption">Binder Cover</div>
+        <div class="cover-choices" id="coverChoices">
+          <button type="button" class="cover-chip" data-cover="sky"><span class="cover-swatch" style="background:#b8ddfb"></span>Sky Blue</button>
+          <button type="button" class="cover-chip" data-cover="sage"><span class="cover-swatch" style="background:#bdd9c2"></span>Sage Linen</button>
+          <button type="button" class="cover-chip" data-cover="leather"><span class="cover-swatch" style="background:#d5ae86"></span>Warm Leather</button>
+          <button type="button" class="cover-chip" data-cover="rose"><span class="cover-swatch" style="background:#efc8d0"></span>Blush Rose</button>
+          <button type="button" class="cover-chip" data-cover="charcoal"><span class="cover-swatch" style="background:#464d57"></span>Charcoal</button>
+        </div>
+      </div>
+
+      <div class="theme-group">
+        <div class="section-caption">Paper Style</div>
+        <div class="paper-choices" id="paperChoices">
+          <button type="button" class="paper-chip" data-paper="ruled">Ruled Lines</button>
+          <button type="button" class="paper-chip" data-paper="dots">Dot Grid</button>
+          <button type="button" class="paper-chip" data-paper="blank">Blank Cream</button>
+          <button type="button" class="paper-chip" data-paper="evening">Evening Ink (Dark)</button>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn-ink btn-sm" id="closeThemeDialogBtn">Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Cloud Sync & Account Dialog -->
+  <dialog class="ink-dialog dialog-wide" id="syncDialog" aria-labelledby="syncDialogTitle">
+    <div class="dialog-form">
+      <h3 id="syncDialogTitle" class="dialog-title">Cloud Sync &amp; Account</h3>
+      <p class="dialog-sub">
+        Folio saves offline-first in your browser. Connect a Supabase project (using <code>supabase-schema.sql</code>) to sign in and sync your notebook across devices.
+      </p>
+
+      <div class="sync-status-banner" id="syncStatusBanner">Status: Local-only mode</div>
+
+      <label class="dialog-label">
+        <span>Supabase Project URL</span>
+        <input type="url" id="sbUrlInput" class="dialog-input" placeholder="https://your-project.supabase.co">
+      </label>
+      <label class="dialog-label">
+        <span>Supabase Anon Key</span>
+        <input type="password" id="sbKeyInput" class="dialog-input" placeholder="eyJ...">
+      </label>
+
+      <div id="syncAuthSignedOut">
+        <div class="auth-grid">
+          <label class="dialog-label">
+            <span>Email</span>
+            <input type="email" id="sbEmailInput" class="dialog-input" placeholder="you@example.com">
+          </label>
+          <label class="dialog-label">
+            <span>Password</span>
+            <input type="password" id="sbPasswordInput" class="dialog-input" placeholder="••••••••">
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn-ghost-sm" id="sbSignUpBtn">Sign Up</button>
+          <button type="button" class="btn-ink btn-sm" id="sbSignInBtn">Sign In &amp; Sync</button>
+        </div>
+      </div>
+
+      <div id="syncAuthSignedIn" class="hidden">
+        <p class="signed-in-text">Signed in as <strong id="sbUserEmail"></strong></p>
+        <div class="dialog-actions">
+          <button type="button" class="btn-ghost-sm" id="sbSignOutBtn">Sign Out</button>
+          <button type="button" class="btn-ghost-sm" id="sbPullBtn">Pull from Cloud</button>
+          <button type="button" class="btn-ink btn-sm" id="sbPushBtn">Push to Cloud</button>
+        </div>
+      </div>
+
+      <div class="dialog-footer-close">
+        <button type="button" class="btn-link-muted" id="closeSyncDialogBtn">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

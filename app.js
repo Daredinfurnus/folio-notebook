@@ -1,0 +1,1773 @@
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'notebook_todo_v1';
+  const CLOUD_STORAGE_KEY = 'folio_cloud_v1';
+  const DB_NAME = 'folio_media_v1';
+  const DB_STORE = 'photos';
+  const MOODS = ['☀️', '🌤️', '🌧️', '🌙', '☕', '✨'];
+  const PROMPTS = [
+    {
+      title: 'Daily Focus',
+      text: 'Focus on one meaningful step at a time—clarity grows as you write it down.'
+    },
+    {
+      title: 'Momentum Check',
+      text: 'What is the smallest next action that would make this task feel lighter?'
+    },
+    {
+      title: 'Quiet Reflection',
+      text: 'Notice what went smoothly today before turning to the next page.'
+    },
+    {
+      title: 'Unblocking',
+      text: 'If you hit friction here, what question or resource would help you move forward?'
+    },
+    {
+      title: 'Future Note',
+      text: 'Write down one insight you will be glad to read when you flip back to this page.'
+    }
+  ];
+
+  function toLocalISODate(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function addDaysISO(days, baseDate = new Date()) {
+    const d = new Date(baseDate);
+    d.setDate(d.getDate() + days);
+    return toLocalISODate(d);
+  }
+
+  function createId(prefix = 'id') {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+      return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
+    }
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  function normalizeStep(step) {
+    return {
+      id: step.id || createId('step'),
+      text: typeof step.text === 'string' ? step.text : '',
+      done: Boolean(step.done)
+    };
+  }
+
+  function normalizeTask(task) {
+    return {
+      id: task.id || createId('task'),
+      listId: task.listId,
+      title: typeof task.title === 'string' ? task.title : 'Untitled task',
+      note: typeof task.note === 'string' ? task.note : '',
+      steps: Array.isArray(task.steps) ? task.steps.map(normalizeStep) : [],
+      priority: ['high', 'medium', 'low'].includes(task.priority) ? task.priority : 'medium',
+      dueDate: typeof task.dueDate === 'string' ? task.dueDate : '',
+      completed: Boolean(task.completed),
+      createdAt: typeof task.createdAt === 'number' ? task.createdAt : Date.now(),
+      completedAt: task.completedAt || null,
+      journal: typeof task.journal === 'string' ? task.journal : '',
+      journalUpdatedAt: task.journalUpdatedAt || null,
+      location: typeof task.location === 'string' ? task.location : '',
+      moodIndex: Number.isInteger(task.moodIndex) ? task.moodIndex : 0,
+      promptIndex: Number.isInteger(task.promptIndex) ? task.promptIndex : 0,
+      promptLiked: Boolean(task.promptLiked),
+      sticker: typeof task.sticker === 'string' ? task.sticker : '',
+      photoId: typeof task.photoId === 'string' ? task.photoId : '',
+      photoCaption: typeof task.photoCaption === 'string' ? task.photoCaption : ''
+    };
+  }
+
+  function createStarterState() {
+    const personalId = 'list_personal';
+    const workId = 'list_work';
+    const groceriesId = 'list_groceries';
+    const now = Date.now();
+    const today = toLocalISODate();
+    const firstTaskId = createId('task');
+
+    return {
+      activeListFilter: 'all',
+      currentTaskId: firstTaskId,
+      activityDates: [today],
+      soundEnabled: true,
+      theme: { cover: 'sky', paper: 'ruled' },
+      lists: [
+        { id: personalId, name: 'Personal', color: '#b84a39', createdAt: now - 3000 },
+        { id: workId, name: 'Work', color: '#355c7d', createdAt: now - 2000 },
+        { id: groceriesId, name: 'Groceries', color: '#3b6e52', createdAt: now - 1000 }
+      ],
+      tasks: [
+        normalizeTask({
+          id: firstTaskId,
+          listId: workId,
+          title: 'Review quarterly project roadmap',
+          note: 'Keep milestone owners aligned before Friday.',
+          steps: [
+            { id: createId('step'), text: 'Check milestone dates', done: true },
+            { id: createId('step'), text: 'Confirm design handoff', done: false },
+            { id: createId('step'), text: 'Share summary notes with team', done: false }
+          ],
+          priority: 'high',
+          dueDate: today,
+          completed: false,
+          createdAt: now - 40000,
+          journal: 'Started mapping out Q1 priorities this morning. Breaking the roadmap into smaller checkable steps already makes the week feel lighter.',
+          journalUpdatedAt: now - 15000,
+          location: 'Home Desk',
+          moodIndex: 0,
+          promptIndex: 0,
+          sticker: '🎯 Priority'
+        }),
+        normalizeTask({
+          id: createId('task'),
+          listId: personalId,
+          title: 'Schedule dentist checkup',
+          note: 'Ask for a morning slot next week.',
+          steps: [
+            { id: createId('step'), text: 'Find clinic phone number', done: true },
+            { id: createId('step'), text: 'Confirm Tuesday availability', done: false }
+          ],
+          priority: 'medium',
+          dueDate: addDaysISO(3),
+          completed: false,
+          createdAt: now - 30000,
+          journal: 'Reminder to keep Tuesday mornings open for errands and appointments.',
+          journalUpdatedAt: now - 12000,
+          location: 'Study',
+          moodIndex: 1,
+          promptIndex: 1
+        }),
+        normalizeTask({
+          id: createId('task'),
+          listId: groceriesId,
+          title: 'Pick up fresh coffee beans and sourdough',
+          note: 'Medium roast whole beans + olive oil.',
+          steps: [
+            { id: createId('step'), text: 'Whole coffee beans', done: true },
+            { id: createId('step'), text: 'Sourdough loaf', done: true }
+          ],
+          priority: 'low',
+          dueDate: today,
+          completed: true,
+          createdAt: now - 10000,
+          completedAt: now - 5000,
+          journal: 'Stopped by the bakery on the walk back—fresh air helped reset my focus.',
+          journalUpdatedAt: now - 4000,
+          location: 'Corner Bakery',
+          moodIndex: 4,
+          promptIndex: 2,
+          sticker: '☕ Coffee Break'
+        })
+      ]
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createStarterState();
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) {
+        return createStarterState();
+      }
+      const tasks = parsed.tasks.map(normalizeTask);
+      return {
+        activeListFilter: typeof parsed.activeListFilter === 'string' ? parsed.activeListFilter : 'all',
+        currentTaskId: parsed.currentTaskId || (tasks[0]?.id ?? null),
+        activityDates: Array.isArray(parsed.activityDates) ? parsed.activityDates : [toLocalISODate()],
+        soundEnabled: parsed.soundEnabled !== false,
+        theme: {
+          cover: parsed.theme?.cover || 'sky',
+          paper: parsed.theme?.paper || 'ruled'
+        },
+        lists: parsed.lists,
+        tasks
+      };
+    } catch {
+      return createStarterState();
+    }
+  }
+
+  function loadCloudConfig() {
+    try {
+      const raw = localStorage.getItem(CLOUD_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : { url: '', key: '', session: null };
+    } catch {
+      return { url: '', key: '', session: null };
+    }
+  }
+
+  const state = loadState();
+  const cloud = loadCloudConfig();
+  const todayObj = new Date();
+  const uiState = {
+    mode: 'notebook', // 'notebook' | 'calendar'
+    search: '',
+    status: 'all',
+    priority: 'all',
+    selectedSwatch: '#b84a39',
+    confirmDeleteList: false,
+    isFlipping: false,
+    calYear: todayObj.getFullYear(),
+    calMonth: todayObj.getMonth(),
+    selectedCalDate: toLocalISODate(todayObj)
+  };
+
+  let deleteListTimer = null;
+  let flipMidTimer = null;
+  let flipEndTimer = null;
+  let toastTimer = null;
+  let audioCtx = null;
+  let photoRenderToken = 0;
+
+  const el = {
+    modeNotebookBtn: document.getElementById('modeNotebookBtn'),
+    modeCalendarBtn: document.getElementById('modeCalendarBtn'),
+    openRailBtn: document.getElementById('openRailBtn'),
+    railBackdrop: document.getElementById('railBackdrop'),
+    pageRail: document.getElementById('pageRail'),
+    railCount: document.getElementById('railCount'),
+    pageRailList: document.getElementById('pageRailList'),
+    renameListBtn: document.getElementById('renameListBtn'),
+    deleteListBtn: document.getElementById('deleteListBtn'),
+
+    listTabsNav: document.getElementById('listTabsNav'),
+    newListBtn: document.getElementById('newListBtn'),
+    newListForm: document.getElementById('newListForm'),
+    newListNameInput: document.getElementById('newListNameInput'),
+    newListSwatches: document.getElementById('newListSwatches'),
+    cancelNewListBtn: document.getElementById('cancelNewListBtn'),
+
+    searchInput: document.getElementById('searchInput'),
+    clearSearchBtn: document.getElementById('clearSearchBtn'),
+    statusFilterSelect: document.getElementById('statusFilterSelect'),
+    priorityFilterSelect: document.getElementById('priorityFilterSelect'),
+    newTaskPageBtn: document.getElementById('newTaskPageBtn'),
+    themeBtn: document.getElementById('themeBtn'),
+    soundToggleBtn: document.getElementById('soundToggleBtn'),
+    soundIcon: document.getElementById('soundIcon'),
+    syncBtn: document.getElementById('syncBtn'),
+    syncDot: document.getElementById('syncDot'),
+    syncPillLabel: document.getElementById('syncPillLabel'),
+    exportBtn: document.getElementById('exportBtn'),
+    importBtn: document.getElementById('importBtn'),
+    importFileInput: document.getElementById('importFileInput'),
+
+    binderSpread: document.getElementById('binderSpread'),
+    calendarSpread: document.getElementById('calendarSpread'),
+    flipOverlay: document.getElementById('flipOverlay'),
+    moodToggleBtn: document.getElementById('moodToggleBtn'),
+    moodIcon: document.getElementById('moodIcon'),
+    pageDayLabel: document.getElementById('pageDayLabel'),
+    pageDateLabel: document.getElementById('pageDateLabel'),
+    pageCounter: document.getElementById('pageCounter'),
+    deleteTaskPageBtn: document.getElementById('deleteTaskPageBtn'),
+
+    leftTaskContent: document.getElementById('leftTaskContent'),
+    leftEmptyState: document.getElementById('leftEmptyState'),
+    resetFiltersBtn: document.getElementById('resetFiltersBtn'),
+    emptyNewPageBtn: document.getElementById('emptyNewPageBtn'),
+
+    taskCheckBtn: document.getElementById('taskCheckBtn'),
+    taskTitleInput: document.getElementById('taskTitleInput'),
+    taskStatusHint: document.getElementById('taskStatusHint'),
+    taskListSelect: document.getElementById('taskListSelect'),
+    taskPrioritySelect: document.getElementById('taskPrioritySelect'),
+    taskDueInput: document.getElementById('taskDueInput'),
+    subprogressLabel: document.getElementById('subprogressLabel'),
+    subprogressFill: document.getElementById('subprogressFill'),
+    subchecklistList: document.getElementById('subchecklistList'),
+    addStepForm: document.getElementById('addStepForm'),
+    newStepInput: document.getElementById('newStepInput'),
+    taskNoteInput: document.getElementById('taskNoteInput'),
+
+    weekStrip: document.getElementById('weekStrip'),
+    streakLabel: document.getElementById('streakLabel'),
+    streakSub: document.getElementById('streakSub'),
+
+    promptTitle: document.getElementById('promptTitle'),
+    promptText: document.getElementById('promptText'),
+    journalTimeStamp: document.getElementById('journalTimeStamp'),
+    nextPromptBtn: document.getElementById('nextPromptBtn'),
+    likePromptBtn: document.getElementById('likePromptBtn'),
+    copyPromptBtn: document.getElementById('copyPromptBtn'),
+
+    uploadPhotoBtn: document.getElementById('uploadPhotoBtn'),
+    photoFileInput: document.getElementById('photoFileInput'),
+    toggleStickerPickerBtn: document.getElementById('toggleStickerPickerBtn'),
+    stickerPicker: document.getElementById('stickerPicker'),
+    pageStickerBadge: document.getElementById('pageStickerBadge'),
+    pageStickerIcon: document.getElementById('pageStickerIcon'),
+    clearStickerBtn: document.getElementById('clearStickerBtn'),
+    polaroidCard: document.getElementById('polaroidCard'),
+    polaroidImg: document.getElementById('polaroidImg'),
+    polaroidCaptionInput: document.getElementById('polaroidCaptionInput'),
+    removePhotoBtn: document.getElementById('removePhotoBtn'),
+
+    journalTextarea: document.getElementById('journalTextarea'),
+    locationInput: document.getElementById('locationInput'),
+    prevPageBtn: document.getElementById('prevPageBtn'),
+    nextPageBtn: document.getElementById('nextPageBtn'),
+
+    // Calendar elements
+    prevMonthBtn: document.getElementById('prevMonthBtn'),
+    nextMonthBtn: document.getElementById('nextMonthBtn'),
+    calendarMonthTitle: document.getElementById('calendarMonthTitle'),
+    calendarGrid: document.getElementById('calendarGrid'),
+    selectedDayCaption: document.getElementById('selectedDayCaption'),
+    selectedDayList: document.getElementById('selectedDayList'),
+    statTotalTasks: document.getElementById('statTotalTasks'),
+    statCompletedTasks: document.getElementById('statCompletedTasks'),
+    statJournalCount: document.getElementById('statJournalCount'),
+    statStreak: document.getElementById('statStreak'),
+    weeklyDigestContent: document.getElementById('weeklyDigestContent'),
+    copyWeeklyDigestBtn: document.getElementById('copyWeeklyDigestBtn'),
+    backToNotebookBtn: document.getElementById('backToNotebookBtn'),
+
+    // Dialogs
+    renameListDialog: document.getElementById('renameListDialog'),
+    renameListForm: document.getElementById('renameListForm'),
+    renameListInput: document.getElementById('renameListInput'),
+    cancelRenameBtn: document.getElementById('cancelRenameBtn'),
+
+    themeDialog: document.getElementById('themeDialog'),
+    coverChoices: document.getElementById('coverChoices'),
+    paperChoices: document.getElementById('paperChoices'),
+    closeThemeDialogBtn: document.getElementById('closeThemeDialogBtn'),
+
+    syncDialog: document.getElementById('syncDialog'),
+    syncStatusBanner: document.getElementById('syncStatusBanner'),
+    sbUrlInput: document.getElementById('sbUrlInput'),
+    sbKeyInput: document.getElementById('sbKeyInput'),
+    sbEmailInput: document.getElementById('sbEmailInput'),
+    sbPasswordInput: document.getElementById('sbPasswordInput'),
+    syncAuthSignedOut: document.getElementById('syncAuthSignedOut'),
+    syncAuthSignedIn: document.getElementById('syncAuthSignedIn'),
+    sbUserEmail: document.getElementById('sbUserEmail'),
+    sbSignUpBtn: document.getElementById('sbSignUpBtn'),
+    sbSignInBtn: document.getElementById('sbSignInBtn'),
+    sbSignOutBtn: document.getElementById('sbSignOutBtn'),
+    sbPullBtn: document.getElementById('sbPullBtn'),
+    sbPushBtn: document.getElementById('sbPushBtn'),
+    closeSyncDialogBtn: document.getElementById('closeSyncDialogBtn'),
+
+    toast: document.getElementById('toast')
+  };
+
+  // IndexedDB Photo Store
+  function openMediaDB() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') {
+        reject(new Error('IndexedDB unavailable'));
+        return;
+      }
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) {
+          db.createObjectStore(DB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function savePhotoDataUrl(photoId, dataUrl) {
+    const db = await openMediaDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).put(dataUrl, photoId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function getPhotoDataUrl(photoId) {
+    if (!photoId) return null;
+    try {
+      const db = await openMediaDB();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(DB_STORE, 'readonly');
+        const req = tx.objectStore(DB_STORE).get(photoId);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function deletePhotoDataUrl(photoId) {
+    if (!photoId) return;
+    try {
+      const db = await openMediaDB();
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).delete(photoId);
+    } catch {
+      // ignore cleanup failures
+    }
+  }
+
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 640;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const scale = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', 0.78));
+        };
+        img.onerror = () => reject(new Error('Could not decode image'));
+        img.src = reader.result;
+      };
+      reader.onerror = () => reject(new Error('Could not read file'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Synthesized Soft Paper-Rustle Sound (Web Audio API)
+  function playPageFlipSound() {
+    if (!state.soundEnabled) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    try {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      const duration = 0.14;
+      const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i += 1) {
+        const env = Math.sin((i / bufferSize) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env * 0.22;
+      }
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1450, audioCtx.currentTime);
+      filter.Q.setValueAtTime(0.9, audioCtx.currentTime);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.28, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      source.start();
+    } catch {
+      // Ignore autoplay restrictions
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      showToast('Unable to save to local storage.');
+    }
+  }
+
+  function saveCloudConfig() {
+    try {
+      localStorage.setItem(CLOUD_STORAGE_KEY, JSON.stringify(cloud));
+    } catch {
+      // ignore
+    }
+  }
+
+  function recordActivityToday() {
+    const today = toLocalISODate();
+    if (!state.activityDates.includes(today)) {
+      state.activityDates.push(today);
+    }
+  }
+
+  function showToast(msg) {
+    el.toast.textContent = msg;
+    el.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2300);
+  }
+
+  function getListById(id) {
+    return state.lists.find((l) => l.id === id) || null;
+  }
+
+  function getFilteredTasks() {
+    const q = uiState.search.trim().toLowerCase();
+    return state.tasks.filter((task) => {
+      if (state.activeListFilter !== 'all' && task.listId !== state.activeListFilter) return false;
+      if (uiState.status === 'active' && task.completed) return false;
+      if (uiState.status === 'completed' && !task.completed) return false;
+      if (uiState.priority !== 'all' && task.priority !== uiState.priority) return false;
+
+      if (q) {
+        const listName = (getListById(task.listId)?.name || '').toLowerCase();
+        const stepsText = (task.steps || []).map((s) => s.text).join(' ');
+        const hay = `${task.title} ${task.note} ${stepsText} ${task.journal} ${task.location} ${listName}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function getCurrentTaskAndIndex() {
+    const visible = getFilteredTasks();
+    if (visible.length === 0) return { visible, task: null, index: -1 };
+    let idx = visible.findIndex((t) => t.id === state.currentTaskId);
+    if (idx === -1) {
+      idx = 0;
+      state.currentTaskId = visible[0].id;
+    }
+    return { visible, task: visible[idx], index: idx };
+  }
+
+  function computeStreak() {
+    const activeSet = new Set(state.activityDates);
+    let streak = 0;
+    let offset = 0;
+    if (!activeSet.has(toLocalISODate())) offset = -1;
+    while (activeSet.has(addDaysISO(offset))) {
+      streak += 1;
+      offset -= 1;
+    }
+    return streak;
+  }
+
+  function formatTimestamp(ms) {
+    if (!ms) return 'Not saved yet';
+    return `Saved ${new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  }
+
+  function applyThemeAndAudio() {
+    document.body.dataset.cover = state.theme.cover;
+    document.body.dataset.paper = state.theme.paper;
+
+    el.coverChoices.querySelectorAll('.cover-chip').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.cover === state.theme.cover);
+    });
+    el.paperChoices.querySelectorAll('.paper-chip').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.paper === state.theme.paper);
+    });
+
+    el.soundIcon.textContent = state.soundEnabled ? '🔊' : '🔇';
+    el.soundToggleBtn.setAttribute('aria-pressed', String(state.soundEnabled));
+  }
+
+  function renderSyncStatus() {
+    const signedIn = Boolean(cloud.session?.access_token && cloud.session?.user);
+    el.syncDot.classList.toggle('connected', signedIn);
+    el.syncPillLabel.textContent = signedIn ? 'Cloud' : 'Local';
+    el.syncAuthSignedOut.classList.toggle('hidden', signedIn);
+    el.syncAuthSignedIn.classList.toggle('hidden', !signedIn);
+    if (signedIn) {
+      el.sbUserEmail.textContent = cloud.session.user.email || 'Connected';
+      el.syncStatusBanner.textContent = `Connected to Supabase (${cloud.session.user.email || 'account'})`;
+    } else {
+      el.syncStatusBanner.textContent = 'Status: Local-only mode (saved in this browser)';
+    }
+  }
+
+  function renderListTabs() {
+    if (state.activeListFilter !== 'all' && !getListById(state.activeListFilter)) {
+      state.activeListFilter = 'all';
+    }
+    el.listTabsNav.textContent = '';
+
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = `list-tab${state.activeListFilter === 'all' ? ' active' : ''}`;
+    allBtn.textContent = 'All Lists';
+    allBtn.addEventListener('click', () => {
+      state.activeListFilter = 'all';
+      resetDeleteListConfirm();
+      saveState();
+      renderAll();
+    });
+    el.listTabsNav.appendChild(allBtn);
+
+    state.lists.forEach((list) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `list-tab${state.activeListFilter === list.id ? ' active' : ''}`;
+
+      const dot = document.createElement('span');
+      dot.className = 'list-tab-dot';
+      dot.style.backgroundColor = list.color;
+
+      const label = document.createElement('span');
+      label.textContent = list.name;
+
+      btn.append(dot, label);
+      btn.addEventListener('click', () => {
+        state.activeListFilter = list.id;
+        resetDeleteListConfirm();
+        saveState();
+        renderAll();
+      });
+      el.listTabsNav.appendChild(btn);
+    });
+
+    const isCustom = state.activeListFilter !== 'all';
+    el.renameListBtn.classList.toggle('hidden', !isCustom);
+    el.deleteListBtn.classList.toggle('hidden', !isCustom);
+  }
+
+  function renderPageRail(visible, currentIndex) {
+    el.railCount.textContent = String(visible.length);
+    el.pageRailList.textContent = '';
+
+    visible.forEach((task, idx) => {
+      const list = getListById(task.listId);
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = `rail-page-tab${idx === currentIndex ? ' active' : ''}${task.completed ? ' completed' : ''}`;
+
+      const numRow = document.createElement('div');
+      numRow.className = 'rail-page-num-row';
+
+      const numSpan = document.createElement('span');
+      numSpan.textContent = `P.${String(idx + 1).padStart(2, '0')}`;
+
+      const marker = document.createElement('span');
+      if (task.completed) {
+        marker.textContent = '✓';
+        marker.style.color = '#3b6e52';
+      } else if (list) {
+        marker.className = 'list-tab-dot';
+        marker.style.backgroundColor = list.color;
+      }
+
+      numRow.append(numSpan, marker);
+
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'rail-page-title';
+      titleSpan.textContent = task.title || 'Untitled page';
+
+      tab.append(numRow, titleSpan);
+      tab.addEventListener('click', () => {
+        closeMobileRail();
+        if (uiState.mode !== 'notebook') {
+          setMode('notebook');
+        }
+        if (idx === currentIndex) return;
+        flipToIndex(idx, idx > currentIndex ? 'next' : 'prev');
+      });
+
+      el.pageRailList.appendChild(tab);
+    });
+  }
+
+  function renderSubChecklist(task) {
+    const steps = task.steps || [];
+    const doneCount = steps.filter((s) => s.done).length;
+    const total = steps.length;
+    const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+
+    el.subprogressLabel.textContent = `${doneCount}/${total}`;
+    el.subprogressFill.style.width = `${pct}%`;
+    el.subprogressFill.style.opacity = pct === 0 ? '0' : '1';
+
+    el.subchecklistList.textContent = '';
+    steps.forEach((step) => {
+      const li = document.createElement('li');
+      li.className = `substep-row${step.done ? ' done' : ''}`;
+
+      const check = document.createElement('button');
+      check.type = 'button';
+      check.className = `substep-check${step.done ? ' done' : ''}`;
+      check.setAttribute('aria-label', step.done ? `Uncheck ${step.text}` : `Complete ${step.text}`);
+      if (step.done) check.textContent = '✓';
+      check.style.fontSize = '0.68rem';
+      check.addEventListener('click', () => {
+        step.done = !step.done;
+        if (step.done) recordActivityToday();
+        saveState();
+        renderSubChecklist(task);
+        renderWeekStrip();
+      });
+
+      const textSpan = document.createElement('span');
+      textSpan.className = 'substep-text';
+      textSpan.textContent = step.text;
+
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'substep-remove';
+      rmBtn.setAttribute('aria-label', `Remove step ${step.text}`);
+      rmBtn.textContent = '×';
+      rmBtn.addEventListener('click', () => {
+        task.steps = task.steps.filter((s) => s.id !== step.id);
+        saveState();
+        renderSubChecklist(task);
+      });
+
+      li.append(check, textSpan, rmBtn);
+      el.subchecklistList.appendChild(li);
+    });
+  }
+
+  function renderWeekStrip() {
+    const today = new Date();
+    const todayISO = toLocalISODate(today);
+    const dayOfWeek = (today.getDay() + 6) % 7;
+    const monday = new Date(today);
+    monday.setDate(today.getDate() - dayOfWeek);
+
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const activeSet = new Set(state.activityDates);
+
+    el.weekStrip.textContent = '';
+    for (let i = 0; i < 7; i += 1) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      const iso = toLocalISODate(d);
+
+      const cell = document.createElement('div');
+      cell.className = `week-day${activeSet.has(iso) ? ' active' : ''}${iso === todayISO ? ' today' : ''}`;
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'week-day-name';
+      nameEl.textContent = dayNames[i];
+
+      const numEl = document.createElement('span');
+      numEl.className = 'week-day-num';
+      numEl.textContent = String(d.getDate());
+
+      cell.append(nameEl, numEl);
+      el.weekStrip.appendChild(cell);
+    }
+
+    const streak = computeStreak();
+    el.streakLabel.textContent = `${streak} Day Streak`;
+    el.streakSub.textContent =
+      streak > 0
+        ? 'Keep crossing off tasks and journaling each day.'
+        : 'Cross off a task or write a journal entry today to start your streak.';
+  }
+
+  async function renderAttachment(task) {
+    el.stickerPicker.classList.add('hidden');
+    if (task.sticker) {
+      el.pageStickerIcon.textContent = task.sticker;
+      el.pageStickerBadge.classList.remove('hidden');
+    } else {
+      el.pageStickerBadge.classList.add('hidden');
+    }
+
+    const currentToken = ++photoRenderToken;
+    if (!task.photoId) {
+      el.polaroidCard.classList.add('hidden');
+      el.polaroidImg.removeAttribute('src');
+      el.polaroidCaptionInput.value = '';
+      return;
+    }
+
+    const dataUrl = await getPhotoDataUrl(task.photoId);
+    if (currentToken !== photoRenderToken) return;
+    if (!dataUrl) {
+      el.polaroidCard.classList.add('hidden');
+      return;
+    }
+    el.polaroidImg.src = dataUrl;
+    el.polaroidCaptionInput.value = task.photoCaption || '';
+    el.polaroidCard.classList.remove('hidden');
+  }
+
+  function renderSpread(visible, task, index) {
+    const hasTask = Boolean(task);
+
+    el.leftTaskContent.classList.toggle('hidden', !hasTask);
+    el.leftEmptyState.classList.toggle('hidden', hasTask);
+    el.deleteTaskPageBtn.classList.toggle('hidden', !hasTask);
+
+    el.prevPageBtn.disabled = !hasTask || index <= 0;
+    el.nextPageBtn.disabled = !hasTask || index >= visible.length - 1;
+    el.pageCounter.textContent = hasTask ? `Page ${index + 1} of ${visible.length}` : 'Page 0 of 0';
+
+    const displayDate = task ? new Date(task.createdAt) : new Date();
+    el.pageDayLabel.textContent = displayDate.toLocaleDateString(undefined, { weekday: 'long' });
+    el.pageDateLabel.textContent = displayDate.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+
+    if (!task) {
+      el.moodIcon.textContent = MOODS[0];
+      el.journalTextarea.value = '';
+      el.journalTextarea.disabled = true;
+      el.locationInput.value = '';
+      el.locationInput.disabled = true;
+      el.journalTimeStamp.textContent = 'No active page';
+      el.polaroidCard.classList.add('hidden');
+      el.pageStickerBadge.classList.add('hidden');
+      return;
+    }
+
+    el.journalTextarea.disabled = false;
+    el.locationInput.disabled = false;
+    el.moodIcon.textContent = MOODS[task.moodIndex % MOODS.length];
+
+    el.taskCheckBtn.classList.toggle('checked', task.completed);
+    el.taskCheckBtn.setAttribute('aria-pressed', String(task.completed));
+    el.taskTitleInput.value = task.title;
+    el.taskTitleInput.classList.toggle('crossed', task.completed);
+    el.taskStatusHint.textContent = task.completed
+      ? 'Crossed off — click the checkmark anytime to reopen'
+      : 'Click the box to cross off this task';
+
+    el.taskListSelect.textContent = '';
+    state.lists.forEach((list) => {
+      const opt = document.createElement('option');
+      opt.value = list.id;
+      opt.textContent = list.name;
+      el.taskListSelect.appendChild(opt);
+    });
+    if (getListById(task.listId)) {
+      el.taskListSelect.value = task.listId;
+    }
+
+    el.taskPrioritySelect.value = task.priority;
+    el.taskDueInput.value = task.dueDate || '';
+    el.taskNoteInput.value = task.note;
+    renderSubChecklist(task);
+
+    const prompt = PROMPTS[task.promptIndex % PROMPTS.length];
+    el.promptTitle.textContent = prompt.title;
+    el.promptText.textContent = prompt.text;
+    el.likePromptBtn.classList.toggle('liked', Boolean(task.promptLiked));
+    el.journalTimeStamp.textContent = formatTimestamp(task.journalUpdatedAt);
+
+    el.journalTextarea.value = task.journal;
+    el.locationInput.value = task.location;
+    renderAttachment(task);
+  }
+
+  // Calendar & Weekly Digest Rendering
+  function getTasksForDate(isoDate) {
+    return state.tasks.filter((t) => {
+      const createdISO = toLocalISODate(new Date(t.createdAt));
+      const completedISO = t.completedAt ? toLocalISODate(new Date(t.completedAt)) : '';
+      const journalISO = t.journalUpdatedAt ? toLocalISODate(new Date(t.journalUpdatedAt)) : '';
+      return t.dueDate === isoDate || createdISO === isoDate || completedISO === isoDate || journalISO === isoDate;
+    });
+  }
+
+  function renderCalendarSpread() {
+    const year = uiState.calYear;
+    const month = uiState.calMonth;
+    const firstOfMonth = new Date(year, month, 1);
+    el.calendarMonthTitle.textContent = firstOfMonth.toLocaleDateString(undefined, {
+      month: 'long',
+      year: 'numeric'
+    });
+
+    const startOffset = (firstOfMonth.getDay() + 6) % 7; // Mon=0..Sun=6
+    const gridStart = new Date(year, month, 1 - startOffset);
+    const todayISO = toLocalISODate();
+
+    el.calendarGrid.textContent = '';
+    for (let i = 0; i < 42; i += 1) {
+      const d = new Date(gridStart);
+      d.setDate(gridStart.getDate() + i);
+      const iso = toLocalISODate(d);
+      const dayTasks = getTasksForDate(iso);
+      const hasDone = dayTasks.some((t) => t.completed);
+      const hasJournal = dayTasks.some((t) => t.journal.trim().length > 0);
+
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = `cal-cell${d.getMonth() !== month ? ' outside' : ''}${iso === todayISO ? ' today' : ''}${iso === uiState.selectedCalDate ? ' selected' : ''}`;
+
+      const numSpan = document.createElement('span');
+      numSpan.textContent = String(d.getDate());
+
+      const dots = document.createElement('div');
+      dots.className = 'cal-dots';
+      if (hasDone) {
+        const dot = document.createElement('span');
+        dot.className = 'cal-dot-done';
+        dots.appendChild(dot);
+      }
+      if (hasJournal) {
+        const dot = document.createElement('span');
+        dot.className = 'cal-dot-journal';
+        dots.appendChild(dot);
+      }
+
+      cell.append(numSpan, dots);
+      cell.addEventListener('click', () => {
+        uiState.selectedCalDate = iso;
+        renderCalendarSpread();
+      });
+      el.calendarGrid.appendChild(cell);
+    }
+
+    // Selected Day Activity List
+    const [sy, sm, sd] = uiState.selectedCalDate.split('-').map(Number);
+    const selLabel = new Date(sy, sm - 1, sd).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    el.selectedDayCaption.textContent = `Pages for ${selLabel}`;
+
+    const dayItems = getTasksForDate(uiState.selectedCalDate);
+    el.selectedDayList.textContent = '';
+    if (dayItems.length === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'hint-text';
+      empty.textContent = 'No task or journal activity on this date.';
+      el.selectedDayList.appendChild(empty);
+    } else {
+      dayItems.forEach((t) => {
+        const li = document.createElement('li');
+        li.className = 'cal-day-item';
+        const title = document.createElement('span');
+        title.textContent = `${t.completed ? '✓ ' : '• '}${t.title || 'Untitled page'}`;
+        const list = getListById(t.listId);
+        const tag = document.createElement('span');
+        tag.className = 'hint-text';
+        tag.textContent = list ? list.name : '';
+        li.append(title, tag);
+        li.addEventListener('click', () => jumpToTaskPage(t.id));
+        el.selectedDayList.appendChild(li);
+      });
+    }
+
+    // Weekly & Monthly Stats + Digest
+    el.statTotalTasks.textContent = String(state.tasks.length);
+    el.statCompletedTasks.textContent = String(state.tasks.filter((t) => t.completed).length);
+    el.statJournalCount.textContent = String(state.tasks.filter((t) => t.journal.trim().length > 0).length);
+    el.statStreak.textContent = String(computeStreak());
+
+    const weekAgoMs = Date.now() - 7 * 86400000;
+    const recentTasks = state.tasks.filter(
+      (t) =>
+        t.createdAt >= weekAgoMs ||
+        (t.completedAt && t.completedAt >= weekAgoMs) ||
+        (t.journalUpdatedAt && t.journalUpdatedAt >= weekAgoMs)
+    );
+
+    el.weeklyDigestContent.textContent = '';
+    if (recentTasks.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'hint-text';
+      p.textContent = 'No entries recorded in the last 7 days yet.';
+      el.weeklyDigestContent.appendChild(p);
+    } else {
+      recentTasks.forEach((t) => {
+        const entry = document.createElement('div');
+        entry.className = 'digest-entry';
+
+        const title = document.createElement('div');
+        title.className = 'digest-entry-title';
+        title.textContent = `${t.completed ? '✓ ' : '○ '}${t.title || 'Untitled page'}`;
+
+        const excerpt = document.createElement('p');
+        excerpt.className = 'digest-entry-excerpt';
+        excerpt.textContent = t.journal.trim() || t.note.trim() || 'No journal entry written yet.';
+
+        entry.append(title, excerpt);
+        entry.addEventListener('click', () => jumpToTaskPage(t.id));
+        el.weeklyDigestContent.appendChild(entry);
+      });
+    }
+  }
+
+  function jumpToTaskPage(taskId) {
+    state.activeListFilter = 'all';
+    uiState.search = '';
+    uiState.status = 'all';
+    uiState.priority = 'all';
+    el.searchInput.value = '';
+    state.currentTaskId = taskId;
+    saveState();
+    setMode('notebook');
+  }
+
+  function setMode(mode) {
+    uiState.mode = mode;
+    el.modeNotebookBtn.classList.toggle('active', mode === 'notebook');
+    el.modeCalendarBtn.classList.toggle('active', mode === 'calendar');
+    el.binderSpread.classList.toggle('hidden', mode !== 'notebook');
+    el.calendarSpread.classList.toggle('hidden', mode !== 'calendar');
+    if (mode === 'calendar') {
+      renderCalendarSpread();
+    } else {
+      renderAll();
+    }
+  }
+
+  function renderTopFilterControls() {
+    el.clearSearchBtn.classList.toggle('hidden', uiState.search.length === 0);
+    el.statusFilterSelect.value = uiState.status;
+    el.priorityFilterSelect.value = uiState.priority;
+  }
+
+  function renderAll() {
+    applyThemeAndAudio();
+    renderSyncStatus();
+    renderListTabs();
+    renderTopFilterControls();
+    const { visible, task, index } = getCurrentTaskAndIndex();
+    renderPageRail(visible, index);
+    if (uiState.mode === 'calendar') {
+      renderCalendarSpread();
+    } else {
+      renderSpread(visible, task, index);
+      renderWeekStrip();
+    }
+  }
+
+  function flipToIndex(targetIndex, direction) {
+    if (uiState.isFlipping) return;
+    const visible = getFilteredTasks();
+    if (targetIndex < 0 || targetIndex >= visible.length) return;
+
+    clearTimeout(flipMidTimer);
+    clearTimeout(flipEndTimer);
+
+    playPageFlipSound();
+    const nextId = visible[targetIndex].id;
+    el.flipOverlay.className = `flip-overlay ${direction === 'next' ? 'flip-next' : 'flip-prev'}`;
+    uiState.isFlipping = true;
+
+    flipMidTimer = setTimeout(() => {
+      state.currentTaskId = nextId;
+      saveState();
+      renderAll();
+    }, 190);
+
+    flipEndTimer = setTimeout(() => {
+      el.flipOverlay.className = 'flip-overlay hidden';
+      uiState.isFlipping = false;
+    }, 430);
+  }
+
+  function createNewTaskPage() {
+    let targetListId = state.activeListFilter;
+    if (targetListId === 'all' || !getListById(targetListId)) {
+      if (state.lists.length === 0) {
+        const fallback = { id: createId('list'), name: 'General', color: '#b84a39', createdAt: Date.now() };
+        state.lists.push(fallback);
+      }
+      targetListId = state.lists[0].id;
+    }
+
+    const newTask = normalizeTask({
+      id: createId('task'),
+      listId: targetListId,
+      title: '',
+      note: '',
+      steps: [],
+      priority: uiState.priority !== 'all' ? uiState.priority : 'medium',
+      dueDate: '',
+      completed: false,
+      createdAt: Date.now(),
+      promptIndex: Math.floor(Math.random() * PROMPTS.length)
+    });
+
+    if (uiState.status === 'completed') uiState.status = 'all';
+    state.tasks.unshift(newTask);
+    state.currentTaskId = newTask.id;
+    saveState();
+    setMode('notebook');
+    el.taskTitleInput.focus();
+    showToast('Opened a fresh task page.');
+  }
+
+  function resetDeleteListConfirm() {
+    uiState.confirmDeleteList = false;
+    clearTimeout(deleteListTimer);
+    el.deleteListBtn.textContent = 'Delete list';
+  }
+
+  function openMobileRail() {
+    el.pageRail.classList.add('open');
+    el.railBackdrop.classList.add('open');
+  }
+
+  function closeMobileRail() {
+    el.pageRail.classList.remove('open');
+    el.railBackdrop.classList.remove('open');
+  }
+
+  async function attachPhotoFileToCurrentTask(file) {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task || !file || !file.type.startsWith('image/')) return;
+    try {
+      const dataUrl = await compressImageFile(file);
+      if (task.photoId) await deletePhotoDataUrl(task.photoId);
+      const photoId = createId('photo');
+      await savePhotoDataUrl(photoId, dataUrl);
+      task.photoId = photoId;
+      saveState();
+      renderAttachment(task);
+      showToast('Photo attached to page.');
+    } catch {
+      showToast('Could not attach image.');
+    }
+  }
+
+  // Supabase Auth & Sync Helpers
+  function getSbBase() {
+    const url = (el.sbUrlInput.value || cloud.url || '').trim().replace(/\/+$/, '');
+    const key = (el.sbKeyInput.value || cloud.key || '').trim();
+    cloud.url = url;
+    cloud.key = key;
+    saveCloudConfig();
+    return { url, key };
+  }
+
+  async function supabaseAuthRequest(endpoint, body) {
+    const { url, key } = getSbBase();
+    if (!url || !key) throw new Error('Enter Supabase URL and Anon Key first.');
+    const res = await fetch(`${url}/auth/v1/${endpoint}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: key
+      },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error_description || data.msg || data.message || 'Auth failed');
+    return data;
+  }
+
+  async function pushNotebookToCloud() {
+    const { url, key } = getSbBase();
+    const session = cloud.session;
+    if (!url || !key || !session?.access_token) {
+      throw new Error('Sign in first.');
+    }
+    const res = await fetch(`${url}/rest/v1/folio_notebooks?on_conflict=user_id`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: key,
+        Authorization: `Bearer ${session.access_token}`,
+        Prefer: 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify({
+        user_id: session.user.id,
+        payload: state,
+        updated_at: new Date().toISOString()
+      })
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(errText || 'Push failed');
+    }
+  }
+
+  async function pullNotebookFromCloud() {
+    const { url, key } = getSbBase();
+    const session = cloud.session;
+    if (!url || !key || !session?.access_token) {
+      throw new Error('Sign in first.');
+    }
+    const res = await fetch(
+      `${url}/rest/v1/folio_notebooks?user_id=eq.${encodeURIComponent(session.user.id)}&select=payload`,
+      {
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${session.access_token}`
+        }
+      }
+    );
+    if (!res.ok) throw new Error('Pull failed');
+    const rows = await res.json();
+    if (!Array.isArray(rows) || rows.length === 0 || !rows[0].payload) {
+      return false;
+    }
+    const remote = rows[0].payload;
+    if (Array.isArray(remote.lists) && Array.isArray(remote.tasks)) {
+      state.lists = remote.lists;
+      state.tasks = remote.tasks.map(normalizeTask);
+      state.activeListFilter = remote.activeListFilter || 'all';
+      state.currentTaskId = remote.currentTaskId || (state.tasks[0]?.id ?? null);
+      state.activityDates = Array.isArray(remote.activityDates) ? remote.activityDates : state.activityDates;
+      if (remote.theme) state.theme = remote.theme;
+      saveState();
+      renderAll();
+      return true;
+    }
+    return false;
+  }
+
+  // Event Listeners
+  el.modeNotebookBtn.addEventListener('click', () => setMode('notebook'));
+  el.modeCalendarBtn.addEventListener('click', () => setMode('calendar'));
+  el.backToNotebookBtn.addEventListener('click', () => setMode('notebook'));
+
+  el.openRailBtn.addEventListener('click', openMobileRail);
+  el.railBackdrop.addEventListener('click', closeMobileRail);
+
+  el.newListBtn.addEventListener('click', () => {
+    const hidden = el.newListForm.classList.toggle('hidden');
+    if (!hidden) el.newListNameInput.focus();
+  });
+
+  el.cancelNewListBtn.addEventListener('click', () => {
+    el.newListForm.classList.add('hidden');
+    el.newListNameInput.value = '';
+  });
+
+  el.newListSwatches.addEventListener('click', (e) => {
+    const swatch = e.target.closest('.swatch');
+    if (!swatch) return;
+    uiState.selectedSwatch = swatch.dataset.color;
+    el.newListSwatches.querySelectorAll('.swatch').forEach((s) => {
+      s.classList.toggle('selected', s === swatch);
+    });
+  });
+
+  el.newListForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = el.newListNameInput.value.trim();
+    if (!name) return;
+    const list = { id: createId('list'), name, color: uiState.selectedSwatch, createdAt: Date.now() };
+    state.lists.push(list);
+    state.activeListFilter = list.id;
+    el.newListNameInput.value = '';
+    el.newListForm.classList.add('hidden');
+    saveState();
+    renderAll();
+    showToast(`Created "${name}" list.`);
+  });
+
+  el.renameListBtn.addEventListener('click', () => {
+    const list = getListById(state.activeListFilter);
+    if (!list) return;
+    el.renameListInput.value = list.name;
+    el.renameListDialog.showModal();
+    el.renameListInput.select();
+  });
+
+  el.cancelRenameBtn.addEventListener('click', () => el.renameListDialog.close());
+
+  el.renameListForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const list = getListById(state.activeListFilter);
+    const nextName = el.renameListInput.value.trim();
+    if (list && nextName) {
+      list.name = nextName;
+      saveState();
+      renderAll();
+      showToast('List renamed.');
+    }
+    el.renameListDialog.close();
+  });
+
+  el.deleteListBtn.addEventListener('click', () => {
+    const list = getListById(state.activeListFilter);
+    if (!list) return;
+    const count = state.tasks.filter((t) => t.listId === list.id).length;
+    if (count > 0 && !uiState.confirmDeleteList) {
+      uiState.confirmDeleteList = true;
+      el.deleteListBtn.textContent = `Confirm delete (${count})`;
+      deleteListTimer = setTimeout(resetDeleteListConfirm, 3200);
+      return;
+    }
+    state.lists = state.lists.filter((l) => l.id !== list.id);
+    state.tasks = state.tasks.filter((t) => t.listId !== list.id);
+    state.activeListFilter = 'all';
+    resetDeleteListConfirm();
+    saveState();
+    renderAll();
+    showToast(`Deleted "${list.name}".`);
+  });
+
+  el.searchInput.addEventListener('input', (e) => {
+    uiState.search = e.target.value;
+    renderAll();
+  });
+
+  el.clearSearchBtn.addEventListener('click', () => {
+    uiState.search = '';
+    el.searchInput.value = '';
+    renderAll();
+    el.searchInput.focus();
+  });
+
+  el.statusFilterSelect.addEventListener('change', (e) => {
+    uiState.status = e.target.value;
+    renderAll();
+  });
+
+  el.priorityFilterSelect.addEventListener('change', (e) => {
+    uiState.priority = e.target.value;
+    renderAll();
+  });
+
+  el.resetFiltersBtn.addEventListener('click', () => {
+    uiState.search = '';
+    uiState.status = 'all';
+    uiState.priority = 'all';
+    state.activeListFilter = 'all';
+    el.searchInput.value = '';
+    renderAll();
+  });
+
+  el.newTaskPageBtn.addEventListener('click', createNewTaskPage);
+  el.emptyNewPageBtn.addEventListener('click', createNewTaskPage);
+
+  // Theme & Sound Controls
+  el.themeBtn.addEventListener('click', () => el.themeDialog.showModal());
+  el.closeThemeDialogBtn.addEventListener('click', () => el.themeDialog.close());
+
+  el.coverChoices.addEventListener('click', (e) => {
+    const btn = e.target.closest('.cover-chip');
+    if (!btn) return;
+    state.theme.cover = btn.dataset.cover;
+    saveState();
+    applyThemeAndAudio();
+  });
+
+  el.paperChoices.addEventListener('click', (e) => {
+    const btn = e.target.closest('.paper-chip');
+    if (!btn) return;
+    state.theme.paper = btn.dataset.paper;
+    saveState();
+    applyThemeAndAudio();
+  });
+
+  el.soundToggleBtn.addEventListener('click', () => {
+    state.soundEnabled = !state.soundEnabled;
+    saveState();
+    applyThemeAndAudio();
+    if (state.soundEnabled) playPageFlipSound();
+    showToast(state.soundEnabled ? 'Page-flip sound on.' : 'Page-flip sound muted.');
+  });
+
+  // Task Editing & Sub-Checklist
+  el.taskCheckBtn.addEventListener('click', () => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.completed = !task.completed;
+    task.completedAt = task.completed ? Date.now() : null;
+    if (task.completed) recordActivityToday();
+    saveState();
+    renderAll();
+  });
+
+  el.taskTitleInput.addEventListener('input', (e) => {
+    const { visible, task, index } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.title = e.target.value;
+    saveState();
+    renderPageRail(visible, index);
+  });
+
+  el.taskListSelect.addEventListener('change', (e) => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.listId = e.target.value;
+    saveState();
+    renderAll();
+  });
+
+  el.taskPrioritySelect.addEventListener('change', (e) => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.priority = e.target.value;
+    saveState();
+    renderAll();
+  });
+
+  el.taskDueInput.addEventListener('change', (e) => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.dueDate = e.target.value || '';
+    saveState();
+    renderAll();
+  });
+
+  el.addStepForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const { task } = getCurrentTaskAndIndex();
+    const text = el.newStepInput.value.trim();
+    if (!task || !text) return;
+    task.steps.push({ id: createId('step'), text, done: false });
+    el.newStepInput.value = '';
+    saveState();
+    renderSubChecklist(task);
+  });
+
+  el.taskNoteInput.addEventListener('input', (e) => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.note = e.target.value;
+    saveState();
+  });
+
+  el.moodToggleBtn.addEventListener('click', () => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.moodIndex = (task.moodIndex + 1) % MOODS.length;
+    el.moodIcon.textContent = MOODS[task.moodIndex];
+    saveState();
+  });
+
+  el.deleteTaskPageBtn.addEventListener('click', async () => {
+    const { visible, task, index } = getCurrentTaskAndIndex();
+    if (!task) return;
+    if (task.photoId) await deletePhotoDataUrl(task.photoId);
+    const nextCandidate = visible[index + 1] || visible[index - 1] || null;
+    state.tasks = state.tasks.filter((t) => t.id !== task.id);
+    state.currentTaskId = nextCandidate ? nextCandidate.id : null;
+    saveState();
+    renderAll();
+    showToast('Task page removed.');
+  });
+
+  // Right Page Journaling, Stickers & Photos
+  el.journalTextarea.addEventListener('input', (e) => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.journal = e.target.value;
+    task.journalUpdatedAt = Date.now();
+    if (task.journal.trim()) recordActivityToday();
+    el.journalTimeStamp.textContent = formatTimestamp(task.journalUpdatedAt);
+    saveState();
+    renderWeekStrip();
+  });
+
+  el.locationInput.addEventListener('input', (e) => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.location = e.target.value;
+    saveState();
+  });
+
+  el.nextPromptBtn.addEventListener('click', () => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.promptIndex = (task.promptIndex + 1) % PROMPTS.length;
+    saveState();
+    const prompt = PROMPTS[task.promptIndex];
+    el.promptTitle.textContent = prompt.title;
+    el.promptText.textContent = prompt.text;
+  });
+
+  el.likePromptBtn.addEventListener('click', () => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.promptLiked = !task.promptLiked;
+    el.likePromptBtn.classList.toggle('liked', task.promptLiked);
+    saveState();
+  });
+
+  el.copyPromptBtn.addEventListener('click', () => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    const prompt = PROMPTS[task.promptIndex % PROMPTS.length];
+    const prefix = task.journal.trim() ? `${task.journal.trimEnd()}\n\n` : '';
+    task.journal = `${prefix}${prompt.text}\n`;
+    task.journalUpdatedAt = Date.now();
+    recordActivityToday();
+    el.journalTextarea.value = task.journal;
+    el.journalTimeStamp.textContent = formatTimestamp(task.journalUpdatedAt);
+    saveState();
+    renderWeekStrip();
+    el.journalTextarea.focus();
+    showToast('Prompt added to journal.');
+  });
+
+  el.uploadPhotoBtn.addEventListener('click', () => el.photoFileInput.click());
+
+  el.photoFileInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) attachPhotoFileToCurrentTask(file);
+    el.photoFileInput.value = '';
+  });
+
+  el.removePhotoBtn.addEventListener('click', async () => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    if (task.photoId) await deletePhotoDataUrl(task.photoId);
+    task.photoId = '';
+    task.photoCaption = '';
+    saveState();
+    renderAttachment(task);
+    showToast('Photo removed.');
+  });
+
+  el.polaroidCaptionInput.addEventListener('input', (e) => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.photoCaption = e.target.value;
+    saveState();
+  });
+
+  el.toggleStickerPickerBtn.addEventListener('click', () => {
+    el.stickerPicker.classList.toggle('hidden');
+  });
+
+  el.stickerPicker.addEventListener('click', (e) => {
+    const opt = e.target.closest('.sticker-option');
+    const { task } = getCurrentTaskAndIndex();
+    if (!opt || !task) return;
+    task.sticker = opt.dataset.sticker;
+    saveState();
+    renderAttachment(task);
+  });
+
+  el.clearStickerBtn.addEventListener('click', () => {
+    const { task } = getCurrentTaskAndIndex();
+    if (!task) return;
+    task.sticker = '';
+    saveState();
+    renderAttachment(task);
+  });
+
+  // Paste image directly onto a spread
+  document.addEventListener('paste', (e) => {
+    if (uiState.mode !== 'notebook') return;
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          attachPhotoFileToCurrentTask(file);
+        }
+        break;
+      }
+    }
+  });
+
+  // Calendar Navigation & Weekly Digest Copy
+  el.prevMonthBtn.addEventListener('click', () => {
+    uiState.calMonth -= 1;
+    if (uiState.calMonth < 0) {
+      uiState.calMonth = 11;
+      uiState.calYear -= 1;
+    }
+    renderCalendarSpread();
+  });
+
+  el.nextMonthBtn.addEventListener('click', () => {
+    uiState.calMonth += 1;
+    if (uiState.calMonth > 11) {
+      uiState.calMonth = 0;
+      uiState.calYear += 1;
+    }
+    renderCalendarSpread();
+  });
+
+  el.copyWeeklyDigestBtn.addEventListener('click', async () => {
+    const weekAgoMs = Date.now() - 7 * 86400000;
+    const lines = state.tasks
+      .filter(
+        (t) =>
+          t.createdAt >= weekAgoMs ||
+          (t.completedAt && t.completedAt >= weekAgoMs) ||
+          (t.journalUpdatedAt && t.journalUpdatedAt >= weekAgoMs)
+      )
+      .map((t) => `${t.completed ? '[x]' : '[ ]'} ${t.title || 'Untitled'}${t.journal.trim() ? `\n    Journal: ${t.journal.trim()}` : ''}`);
+    const digestText = lines.length > 0 ? lines.join('\n\n') : 'No entries in the last 7 days.';
+    try {
+      await navigator.clipboard.writeText(digestText);
+      showToast('Weekly digest copied!');
+    } catch {
+      showToast('Could not access clipboard.');
+    }
+  });
+
+  // Page Flipping & Touch Swipe Gestures
+  el.prevPageBtn.addEventListener('click', () => {
+    const { index } = getCurrentTaskAndIndex();
+    if (index > 0) flipToIndex(index - 1, 'prev');
+  });
+
+  el.nextPageBtn.addEventListener('click', () => {
+    const { visible, index } = getCurrentTaskAndIndex();
+    if (index !== -1 && index < visible.length - 1) flipToIndex(index + 1, 'next');
+  });
+
+  let touchStartX = 0;
+  let touchStartY = 0;
+  el.binderSpread.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    },
+    { passive: true }
+  );
+
+  el.binderSpread.addEventListener(
+    'touchend',
+    (e) => {
+      if (uiState.mode !== 'notebook' || e.changedTouches.length !== 1) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        const { visible, index } = getCurrentTaskAndIndex();
+        if (dx < 0 && index !== -1 && index < visible.length - 1) {
+          flipToIndex(index + 1, 'next');
+        } else if (dx > 0 && index > 0) {
+          flipToIndex(index - 1, 'prev');
+        }
+      }
+    },
+    { passive: true }
+  );
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement?.tagName;
+    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+      e.preventDefault();
+      el.searchInput.focus();
+      return;
+    }
+    if (uiState.mode === 'notebook' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+      if (e.key === 'ArrowLeft') {
+        const { index } = getCurrentTaskAndIndex();
+        if (index > 0) flipToIndex(index - 1, 'prev');
+      } else if (e.key === 'ArrowRight') {
+        const { visible, index } = getCurrentTaskAndIndex();
+        if (index !== -1 && index < visible.length - 1) flipToIndex(index + 1, 'next');
+      }
+    }
+  });
+
+  // Cloud Sync Dialog Handlers
+  el.syncBtn.addEventListener('click', () => {
+    el.sbUrlInput.value = cloud.url || '';
+    el.sbKeyInput.value = cloud.key || '';
+    renderSyncStatus();
+    el.syncDialog.showModal();
+  });
+
+  el.closeSyncDialogBtn.addEventListener('click', () => el.syncDialog.close());
+
+  el.sbSignUpBtn.addEventListener('click', async () => {
+    try {
+      const email = el.sbEmailInput.value.trim();
+      const password = el.sbPasswordInput.value;
+      if (!email || !password) throw new Error('Enter email and password.');
+      const data = await supabaseAuthRequest('signup', { email, password });
+      if (data.access_token) {
+        cloud.session = data;
+        saveCloudConfig();
+        renderSyncStatus();
+        await pushNotebookToCloud();
+        showToast('Signed up & synced!');
+      } else {
+        showToast('Check your email to confirm signup.');
+      }
+    } catch (err) {
+      el.syncStatusBanner.textContent = `Error: ${err.message}`;
+    }
+  });
+
+  el.sbSignInBtn.addEventListener('click', async () => {
+    try {
+      const email = el.sbEmailInput.value.trim();
+      const password = el.sbPasswordInput.value;
+      if (!email || !password) throw new Error('Enter email and password.');
+      const data = await supabaseAuthRequest('token?grant_type=password', { email, password });
+      cloud.session = data;
+      saveCloudConfig();
+      renderSyncStatus();
+      const pulled = await pullNotebookFromCloud();
+      if (!pulled) await pushNotebookToCloud();
+      showToast('Signed in & synced!');
+    } catch (err) {
+      el.syncStatusBanner.textContent = `Error: ${err.message}`;
+    }
+  });
+
+  el.sbPushBtn.addEventListener('click', async () => {
+    try {
+      await pushNotebookToCloud();
+      showToast('Pushed notebook to cloud.');
+    } catch (err) {
+      el.syncStatusBanner.textContent = `Error: ${err.message}`;
+    }
+  });
+
+  el.sbPullBtn.addEventListener('click', async () => {
+    try {
+      const ok = await pullNotebookFromCloud();
+      showToast(ok ? 'Pulled latest notebook from cloud.' : 'No cloud backup found yet.');
+    } catch (err) {
+      el.syncStatusBanner.textContent = `Error: ${err.message}`;
+    }
+  });
+
+  el.sbSignOutBtn.addEventListener('click', () => {
+    cloud.session = null;
+    saveCloudConfig();
+    renderSyncStatus();
+    showToast('Signed out (local copy kept).');
+  });
+
+  // Export & Import JSON
+  el.exportBtn.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `folio-notebook-${toLocalISODate()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Notebook exported.');
+  });
+
+  el.importBtn.addEventListener('click', () => el.importFileInput.click());
+
+  el.importFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!parsed || !Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) {
+        throw new Error('Invalid format');
+      }
+      state.lists = parsed.lists;
+      state.tasks = parsed.tasks.map(normalizeTask);
+      state.activeListFilter = parsed.activeListFilter || 'all';
+      state.currentTaskId = parsed.currentTaskId || (state.tasks[0]?.id ?? null);
+      state.activityDates = Array.isArray(parsed.activityDates) ? parsed.activityDates : [toLocalISODate()];
+      if (parsed.theme) state.theme = parsed.theme;
+      state.soundEnabled = parsed.soundEnabled !== false;
+      saveState();
+      renderAll();
+      showToast('Notebook restored.');
+    } catch {
+      showToast('Invalid JSON backup.');
+    } finally {
+      el.importFileInput.value = '';
+    }
+  });
+
+  renderAll();
+})();
