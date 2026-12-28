@@ -238,6 +238,10 @@
     renameListBtn: document.getElementById('renameListBtn'),
     deleteListBtn: document.getElementById('deleteListBtn'),
 
+    listMenuBtn: document.getElementById('listMenuBtn'),
+    activeListDot: document.getElementById('activeListDot'),
+    activeListLabel: document.getElementById('activeListLabel'),
+    listPopover: document.getElementById('listPopover'),
     listTabsNav: document.getElementById('listTabsNav'),
     newListBtn: document.getElementById('newListBtn'),
     newListForm: document.getElementById('newListForm'),
@@ -247,12 +251,17 @@
 
     searchInput: document.getElementById('searchInput'),
     clearSearchBtn: document.getElementById('clearSearchBtn'),
+    filterMenuBtn: document.getElementById('filterMenuBtn'),
+    filterActiveDot: document.getElementById('filterActiveDot'),
+    filterPopover: document.getElementById('filterPopover'),
     statusFilterSelect: document.getElementById('statusFilterSelect'),
     priorityFilterSelect: document.getElementById('priorityFilterSelect'),
     newTaskPageBtn: document.getElementById('newTaskPageBtn'),
     themeBtn: document.getElementById('themeBtn'),
+    moreMenuBtn: document.getElementById('moreMenuBtn'),
+    morePopover: document.getElementById('morePopover'),
     soundToggleBtn: document.getElementById('soundToggleBtn'),
-    soundIcon: document.getElementById('soundIcon'),
+    soundStatusLabel: document.getElementById('soundStatusLabel'),
     syncBtn: document.getElementById('syncBtn'),
     syncDot: document.getElementById('syncDot'),
     syncPillLabel: document.getElementById('syncPillLabel'),
@@ -622,7 +631,7 @@
       btn.classList.toggle('selected', btn.dataset.paper === state.theme.paper);
     });
 
-    el.soundIcon.textContent = state.soundEnabled ? '🔊' : '🔇';
+    el.soundStatusLabel.textContent = state.soundEnabled ? 'On' : 'Muted';
     el.soundToggleBtn.setAttribute('aria-pressed', String(state.soundEnabled));
   }
 
@@ -640,10 +649,26 @@
     }
   }
 
+  function closeAllTopPopovers() {
+    el.listPopover.classList.add('hidden');
+    el.filterPopover.classList.add('hidden');
+    el.morePopover.classList.add('hidden');
+    el.listMenuBtn.setAttribute('aria-expanded', 'false');
+    el.filterMenuBtn.setAttribute('aria-expanded', 'false');
+    el.moreMenuBtn.setAttribute('aria-expanded', 'false');
+  }
+
   function renderListTabs() {
     if (state.activeListFilter !== 'all' && !getListById(state.activeListFilter)) {
       state.activeListFilter = 'all';
     }
+    const activeList = state.activeListFilter === 'all' ? null : getListById(state.activeListFilter);
+    el.activeListLabel.textContent = activeList ? activeList.name : 'All Lists';
+    el.activeListDot.classList.toggle('hidden', !activeList);
+    if (activeList) {
+      el.activeListDot.style.backgroundColor = activeList.color;
+    }
+
     el.listTabsNav.textContent = '';
 
     const allBtn = document.createElement('button');
@@ -653,6 +678,7 @@
     allBtn.addEventListener('click', () => {
       state.activeListFilter = 'all';
       resetDeleteListConfirm();
+      closeAllTopPopovers();
       saveState();
       renderAll();
     });
@@ -674,6 +700,7 @@
       btn.addEventListener('click', () => {
         state.activeListFilter = list.id;
         resetDeleteListConfirm();
+        closeAllTopPopovers();
         saveState();
         renderAll();
       });
@@ -1072,6 +1099,8 @@
     el.clearSearchBtn.classList.toggle('hidden', uiState.search.length === 0);
     el.statusFilterSelect.value = uiState.status;
     el.priorityFilterSelect.value = uiState.priority;
+    const hasFilter = uiState.status !== 'all' || uiState.priority !== 'all';
+    el.filterActiveDot.classList.toggle('hidden', !hasFilter);
   }
 
   function renderAll() {
@@ -1274,7 +1303,39 @@
   el.openRailBtn.addEventListener('click', openMobileRail);
   el.railBackdrop.addEventListener('click', closeMobileRail);
 
+  // Top Bar Popovers
+  function togglePopover(popoverEl, triggerEl) {
+    const isHidden = popoverEl.classList.contains('hidden');
+    closeAllTopPopovers();
+    if (isHidden) {
+      popoverEl.classList.remove('hidden');
+      triggerEl.setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  el.listMenuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    togglePopover(el.listPopover, el.listMenuBtn);
+  });
+
+  el.filterMenuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    togglePopover(el.filterPopover, el.filterMenuBtn);
+  });
+
+  el.moreMenuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    togglePopover(el.morePopover, el.moreMenuBtn);
+  });
+
+  [el.listPopover, el.filterPopover, el.morePopover].forEach((pop) => {
+    pop.addEventListener('click', (e) => e.stopPropagation());
+  });
+
+  document.addEventListener('click', closeAllTopPopovers);
+
   el.newListBtn.addEventListener('click', () => {
+    closeAllTopPopovers();
     const hidden = el.newListForm.classList.toggle('hidden');
     if (!hidden) el.newListNameInput.focus();
   });
@@ -1691,6 +1752,11 @@
 
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeAllTopPopovers();
+      el.stickerPicker.classList.add('hidden');
+      return;
+    }
     const tag = document.activeElement?.tagName;
     if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
       e.preventDefault();
@@ -1710,6 +1776,7 @@
 
   // Cloud Sync Dialog Handlers
   el.syncBtn.addEventListener('click', () => {
+    closeAllTopPopovers();
     el.sbUrlInput.value = cloud.url || '';
     el.sbKeyInput.value = cloud.key || '';
     renderSyncStatus();

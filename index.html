@@ -11,17 +11,18 @@
 </head>
 <body data-cover="crimson" data-paper="ruled">
   <div class="app-shell">
-    <!-- Top Header Navigation & Controls -->
+    <!-- Minimal Theme-Matched Top Bar -->
     <header class="top-bar">
       <div class="top-bar-left">
         <button class="icon-btn mobile-rail-btn" id="openRailBtn" type="button" aria-label="Open page index">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/>
           </svg>
         </button>
+
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
               <path d="M9 8h6"/><path d="M9 12h4"/>
             </svg>
@@ -29,62 +30,97 @@
           <span class="brand-name">Folio</span>
         </div>
 
-        <div class="mode-switch" role="group" aria-label="Notebook mode">
+        <nav class="mode-switch" role="group" aria-label="Notebook mode">
           <button type="button" class="mode-btn active" id="modeNotebookBtn" data-mode="notebook">Pages</button>
-          <button type="button" class="mode-btn" id="modeCalendarBtn" data-mode="calendar">Calendar &amp; Review</button>
+          <button type="button" class="mode-btn" id="modeCalendarBtn" data-mode="calendar">Calendar</button>
+        </nav>
+
+        <div class="popover-anchor">
+          <button type="button" class="minimal-trigger" id="listMenuBtn" aria-expanded="false" aria-haspopup="true">
+            <span class="list-tab-dot hidden" id="activeListDot"></span>
+            <span id="activeListLabel">All Lists</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="minimal-popover hidden" id="listPopover" role="menu">
+            <div class="popover-list" id="listTabsNav"></div>
+            <div class="popover-divider"></div>
+            <button type="button" class="popover-action-btn" id="newListBtn">+ New List</button>
+          </div>
         </div>
-
-        <nav class="list-tabs" id="listTabsNav" aria-label="Task lists"></nav>
-
-        <button class="btn-ghost-sm" id="newListBtn" type="button">+ New List</button>
       </div>
 
       <div class="top-bar-right">
         <div class="search-wrap">
-          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
           </svg>
           <input
             type="search"
             id="searchInput"
             class="search-input"
-            placeholder="Search tasks or journal… (/)"
+            placeholder="Search… (/)"
             aria-label="Search tasks and journal entries"
           >
           <button type="button" class="clear-search-btn hidden" id="clearSearchBtn" aria-label="Clear search">&times;</button>
         </div>
 
-        <select id="statusFilterSelect" class="top-select" aria-label="Filter by status">
-          <option value="all">Status: All</option>
-          <option value="active">Active Only</option>
-          <option value="completed">Crossed Off</option>
-        </select>
-
-        <select id="priorityFilterSelect" class="top-select" aria-label="Filter by priority">
-          <option value="all">Priority: Any</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
-        </select>
-
-        <button type="button" class="btn-ink" id="newTaskPageBtn">+ New Task Page</button>
-
-        <div class="top-utility-group">
-          <button type="button" class="icon-btn-pill" id="themeBtn" title="Customize cover & paper">
-            <span aria-hidden="true">🎨</span>
-            <span class="pill-label">Theme</span>
+        <div class="popover-anchor">
+          <button type="button" class="minimal-icon-btn" id="filterMenuBtn" title="Filter pages" aria-label="Filter pages" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+            </svg>
+            <span class="active-indicator hidden" id="filterActiveDot"></span>
           </button>
-          <button type="button" class="icon-btn-pill" id="soundToggleBtn" title="Toggle page-flip sound" aria-pressed="true">
-            <span id="soundIcon" aria-hidden="true">🔊</span>
-          </button>
-          <button type="button" class="icon-btn-pill sync-pill" id="syncBtn" title="Cloud Sync & Account">
-            <span class="sync-dot" id="syncDot" aria-hidden="true"></span>
-            <span id="syncPillLabel">Local</span>
-          </button>
-          <button type="button" class="btn-ghost-sm" id="exportBtn" title="Export JSON backup">Export</button>
-          <button type="button" class="btn-ghost-sm" id="importBtn" title="Import JSON backup">Import</button>
-          <input type="file" id="importFileInput" accept="application/json" hidden>
+          <div class="minimal-popover popover-right hidden" id="filterPopover">
+            <label class="popover-field">
+              <span>Status</span>
+              <select id="statusFilterSelect" class="popover-select" aria-label="Filter by status">
+                <option value="all">All</option>
+                <option value="active">Active Only</option>
+                <option value="completed">Crossed Off</option>
+              </select>
+            </label>
+            <label class="popover-field">
+              <span>Priority</span>
+              <select id="priorityFilterSelect" class="popover-select" aria-label="Filter by priority">
+                <option value="all">Any</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </label>
+          </div>
         </div>
+
+        <button type="button" class="minimal-icon-btn" id="themeBtn" title="Customize theme" aria-label="Customize theme">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
+          </svg>
+        </button>
+
+        <div class="popover-anchor">
+          <button type="button" class="minimal-icon-btn" id="moreMenuBtn" title="More options" aria-label="More options" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>
+            </svg>
+          </button>
+          <div class="minimal-popover popover-right hidden" id="morePopover">
+            <button type="button" class="popover-menu-item" id="soundToggleBtn" aria-pressed="true">
+              <span>Page-Flip Sound</span>
+              <span class="menu-status" id="soundStatusLabel">On</span>
+            </button>
+            <button type="button" class="popover-menu-item" id="syncBtn">
+              <span>Cloud Sync</span>
+              <span class="menu-status"><span class="sync-dot" id="syncDot" aria-hidden="true"></span> <span id="syncPillLabel">Local</span></span>
+            </button>
+            <div class="popover-divider"></div>
+            <button type="button" class="popover-menu-item" id="exportBtn">Export JSON</button>
+            <button type="button" class="popover-menu-item" id="importBtn">Import JSON</button>
+            <input type="file" id="importFileInput" accept="application/json" hidden>
+          </div>
+        </div>
+
+        <button type="button" class="btn-ink btn-new-page" id="newTaskPageBtn">+ New Page</button>
       </div>
     </header>
 
