@@ -2587,11 +2587,15 @@
       accounts.users.push(newUser);
       accounts.currentUserId = newUser.id;
       saveAccounts();
-      // Preserve current guest notebook into the new user's vault
+      state = createStarterState();
       saveState();
       el.authPasswordInput.value = '';
       el.syncDialog.close();
+      uiState.mode = 'shelf';
+      uiState.shelfIndex = 0;
       renderAll();
+      showAuthLanding('signin', 'onboarding');
+      transitionAfterSignIn(true, 'onboarding');
       showToast(`Welcome, ${newUser.name}!`);
       return;
     }
@@ -2617,6 +2621,9 @@
     el.authPasswordInput.value = '';
     el.syncDialog.close();
     renderAll();
+    const wizardMode = state.onboarded ? 'new-book' : 'onboarding';
+    showAuthLanding('signin', wizardMode);
+    transitionAfterSignIn(true, wizardMode);
     showToast(`Signed in as ${existing.name}.`);
   });
 
@@ -3199,16 +3206,26 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     showAuthLanding('name', mode);
   }
 
-  function transitionAfterSignIn(runOnboarding) {
+  function transitionAfterSignIn(runOnboarding, wizardMode = 'onboarding') {
     playPageFlipSound('next');
+    el.authLanding.classList.remove('hidden', 'fading-out');
     el.authLanding.classList.add('book-gliding-center');
 
     setTimeout(() => {
       if (runOnboarding) {
+        uiState.wizardMode = wizardMode;
+        uiState.savedThemeBackup = { ...state.theme };
+        if (wizardMode === 'new-book' && !state.primaryBookTheme) {
+          state.primaryBookTheme = { ...state.theme };
+        }
         el.landingAuthCard.classList.add('hidden');
+        el.onboardCustomCard.classList.add('hidden');
         el.onboardNameCard.classList.remove('hidden');
         el.onboardNameInput.value = '';
         el.onboardTopicInput.value = '';
+        el.heroBookTitle.textContent = 'Folio';
+        el.heroBookSub.textContent = 'Tasks & Journal';
+        el.skipOnboardBtn.textContent = wizardMode === 'new-book' ? 'Open My Shelf →' : 'Skip Setup';
         el.authLanding.classList.remove('book-gliding-center');
         renderAll();
         setTimeout(() => el.onboardNameInput.focus(), 80);
@@ -3282,7 +3299,7 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
       state = createStarterState();
       saveState();
       el.landingPasswordInput.value = '';
-      transitionAfterSignIn(true);
+      transitionAfterSignIn(true, 'onboarding');
       showToast(`Welcome, ${newUser.name}!`);
       return;
     }
@@ -3306,13 +3323,13 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     uiState.mode = 'shelf';
     uiState.shelfIndex = 0;
     el.landingPasswordInput.value = '';
-    transitionAfterSignIn(!state.onboarded);
+    transitionAfterSignIn(true, state.onboarded ? 'new-book' : 'onboarding');
     showToast(`Welcome back, ${existing.name}.`);
   });
 
   el.continueGuestBtn.addEventListener('click', () => {
     sessionStorage.setItem('folio_guest_session', '1');
-    transitionAfterSignIn(!state.onboarded);
+    transitionAfterSignIn(true, state.onboarded ? 'new-book' : 'onboarding');
   });
 
   // Step 1: Name Notebook
