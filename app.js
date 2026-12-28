@@ -372,13 +372,16 @@
   const cloud = loadCloudConfig();
   const todayObj = new Date();
   const uiState = {
-    mode: 'notebook', // 'notebook' | 'calendar'
+    mode: 'notebook', // 'shelf' | 'notebook' | 'calendar'
     search: '',
     status: 'all',
     priority: 'all',
     selectedSwatch: '#b84a39',
     confirmDeleteList: false,
     isFlipping: false,
+    isAnimatingBook: false,
+    shelfIndex: 0,
+    justAddedShelfBookId: null,
     calYear: todayObj.getFullYear(),
     calMonth: todayObj.getMonth(),
     selectedCalDate: toLocalISODate(todayObj)
@@ -392,6 +395,7 @@
   let photoRenderToken = 0;
 
   const el = {
+    modeShelfBtn: document.getElementById('modeShelfBtn'),
     modeNotebookBtn: document.getElementById('modeNotebookBtn'),
     modeCalendarBtn: document.getElementById('modeCalendarBtn'),
     openRailBtn: document.getElementById('openRailBtn'),
@@ -401,6 +405,20 @@
     pageRailList: document.getElementById('pageRailList'),
     renameListBtn: document.getElementById('renameListBtn'),
     deleteListBtn: document.getElementById('deleteListBtn'),
+
+    shelfStage: document.getElementById('shelfStage'),
+    shelfActiveTitle: document.getElementById('shelfActiveTitle'),
+    shelfActiveCount: document.getElementById('shelfActiveCount'),
+    shelfPrevBtn: document.getElementById('shelfPrevBtn'),
+    shelfNextBtn: document.getElementById('shelfNextBtn'),
+    shelfTrack: document.getElementById('shelfTrack'),
+    shelfThemeBtn: document.getElementById('shelfThemeBtn'),
+    shelfOpenBookBtn: document.getElementById('shelfOpenBookBtn'),
+    shelfNewListBtn: document.getElementById('shelfNewListBtn'),
+    bookFlipStage: document.getElementById('bookFlipStage'),
+    bookFlipCover: document.getElementById('bookFlipCover'),
+    binderCover: document.getElementById('binderCover'),
+    crumpleBall: document.getElementById('crumpleBall'),
 
     listMenuBtn: document.getElementById('listMenuBtn'),
     activeListDot: document.getElementById('activeListDot'),
@@ -1246,12 +1264,172 @@
     setMode('notebook');
   }
 
+  function getShelfBooks() {
+    return [
+      {
+        id: 'all',
+        name: 'All Lists',
+        color: '#eb2939',
+        spine: '#b81d2a',
+        count: state.tasks.length
+      },
+      ...state.lists.map((l) => ({
+        id: l.id,
+        name: l.name,
+        color: l.color,
+        spine: '#24211c',
+        count: state.tasks.filter((t) => t.listId === l.id).length
+      }))
+    ];
+  }
+
+  function renderShelf() {
+    const books = getShelfBooks();
+    if (uiState.shelfIndex >= books.length) uiState.shelfIndex = books.length - 1;
+    if (uiState.shelfIndex < 0) uiState.shelfIndex = 0;
+
+    const activeBook = books[uiState.shelfIndex];
+    el.shelfActiveTitle.textContent = activeBook.name;
+    el.shelfActiveCount.textContent = `${activeBook.count} ${activeBook.count === 1 ? 'Page' : 'Pages'}`;
+    el.shelfPrevBtn.disabled = uiState.shelfIndex <= 0;
+    el.shelfNextBtn.disabled = uiState.shelfIndex >= books.length - 1;
+
+    el.shelfTrack.textContent = '';
+    books.forEach((book, idx) => {
+      const offset = idx - uiState.shelfIndex;
+      const absOffset = Math.abs(offset);
+      const card = document.createElement('div');
+      card.className = `shelf-book${offset === 0 ? ' is-center' : ''}${uiState.justAddedShelfBookId === book.id ? ' dropping-in' : ''}`;
+      card.setAttribute('role', 'option');
+      card.setAttribute('aria-selected', String(offset === 0));
+
+      const tx = offset * 265;
+      const sc = offset === 0 ? 1.03 : Math.max(0.8, 0.9 - absOffset * 0.05);
+      const ry = offset * -10;
+      card.style.transform = `translateX(${tx}px) scale(${sc}) rotateY(${ry}deg)`;
+      card.style.opacity = absOffset > 2 ? '0' : offset === 0 ? '1' : '0.78';
+      card.style.pointerEvents = absOffset > 2 ? 'none' : 'auto';
+      card.style.zIndex = String(10 - absOffset);
+      card.style.background = book.color;
+
+      const spine = document.createElement('div');
+      spine.className = 'shelf-book-spine';
+      spine.style.background = book.spine;
+
+      const face = document.createElement('div');
+      face.className = 'shelf-book-face';
+
+      const motif = document.createElement('div');
+      motif.className = 'shelf-book-motif';
+
+      const titleWrap = document.createElement('div');
+      const nameEl = document.createElement('div');
+      nameEl.className = 'shelf-book-name';
+      nameEl.textContent = book.name;
+      const metaEl = document.createElement('div');
+      metaEl.className = 'shelf-book-meta';
+      metaEl.textContent = `${book.count} ${book.count === 1 ? 'Page' : 'Pages'}`;
+      titleWrap.append(nameEl, metaEl);
+
+      face.append(motif, titleWrap);
+      card.append(spine, face);
+
+      card.addEventListener('click', () => {
+        if (offset !== 0) {
+          uiState.shelfIndex = idx;
+          playPageFlipSound(offset > 0 ? 'next' : 'prev');
+          renderShelf();
+        } else {
+          openBookFromShelf(book.id);
+        }
+      });
+
+      el.shelfTrack.appendChild(card);
+    });
+
+    if (uiState.justAddedShelfBookId) {
+      setTimeout(() => {
+        uiState.justAddedShelfBookId = null;
+      }, 650);
+    }
+  }
+
+  function openBookFromShelf(listId) {
+    if (uiState.isAnimatingBook) return;
+    uiState.isAnimatingBook = true;
+    state.activeListFilter = listId;
+    saveState();
+    playPageFlipSound('next');
+
+    el.shelfStage.classList.add('hidden');
+    el.bookFlipStage.classList.remove('hidden');
+    el.bookFlipCover.className = 'book-flip-cover is-opening';
+
+    setTimeout(() => {
+      el.bookFlipStage.classList.add('hidden');
+      el.bookFlipCover.className = 'book-flip-cover';
+      uiState.mode = 'notebook';
+      updateModeUI();
+      el.binderCover.classList.add('opening-spread');
+      renderAll();
+      setTimeout(() => {
+        el.binderCover.classList.remove('opening-spread');
+        uiState.isAnimatingBook = false;
+      }, 450);
+    }, 340);
+  }
+
+  function closeBookToShelf() {
+    if (uiState.isAnimatingBook) return;
+    uiState.isAnimatingBook = true;
+    playPageFlipSound('prev');
+
+    const books = getShelfBooks();
+    const matchIdx = books.findIndex((b) => b.id === state.activeListFilter);
+    uiState.shelfIndex = matchIdx >= 0 ? matchIdx : 0;
+
+    el.binderCover.classList.add('hidden');
+    el.pageRail.classList.add('hidden');
+    el.bookFlipStage.classList.remove('hidden');
+    el.bookFlipCover.className = 'book-flip-cover is-closing';
+
+    setTimeout(() => {
+      el.bookFlipStage.classList.add('hidden');
+      el.bookFlipCover.className = 'book-flip-cover';
+      uiState.mode = 'shelf';
+      updateModeUI();
+      renderAll();
+      uiState.isAnimatingBook = false;
+    }, 420);
+  }
+
+  function updateModeUI() {
+    const m = uiState.mode;
+    el.modeShelfBtn.classList.toggle('active', m === 'shelf');
+    el.modeNotebookBtn.classList.toggle('active', m === 'notebook');
+    el.modeCalendarBtn.classList.toggle('active', m === 'calendar');
+
+    el.shelfStage.classList.toggle('hidden', m !== 'shelf');
+    el.binderCover.classList.toggle('hidden', m === 'shelf');
+    el.pageRail.classList.toggle('hidden', m === 'shelf');
+    el.binderSpread.classList.toggle('hidden', m !== 'notebook');
+    el.calendarSpread.classList.toggle('hidden', m !== 'calendar');
+  }
+
   function setMode(mode) {
+    if (mode === uiState.mode) return;
+    if (mode === 'shelf') {
+      closeBookToShelf();
+      return;
+    }
+    if (uiState.mode === 'shelf' && mode === 'notebook') {
+      const books = getShelfBooks();
+      const targetId = books[uiState.shelfIndex]?.id || state.activeListFilter || 'all';
+      openBookFromShelf(targetId);
+      return;
+    }
     uiState.mode = mode;
-    el.modeNotebookBtn.classList.toggle('active', mode === 'notebook');
-    el.modeCalendarBtn.classList.toggle('active', mode === 'calendar');
-    el.binderSpread.classList.toggle('hidden', mode !== 'notebook');
-    el.calendarSpread.classList.toggle('hidden', mode !== 'calendar');
+    updateModeUI();
     if (mode === 'calendar') {
       renderCalendarSpread();
     } else {
@@ -1272,9 +1450,12 @@
     renderSyncStatus();
     renderListTabs();
     renderTopFilterControls();
+    updateModeUI();
     const { visible, task, index } = getCurrentTaskAndIndex();
     renderPageRail(visible, index);
-    if (uiState.mode === 'calendar') {
+    if (uiState.mode === 'shelf') {
+      renderShelf();
+    } else if (uiState.mode === 'calendar') {
       renderCalendarSpread();
     } else {
       renderSpread(visible, task, index);
@@ -1334,7 +1515,14 @@
     state.tasks.unshift(newTask);
     state.currentTaskId = newTask.id;
     saveState();
-    setMode('notebook');
+    playPageFlipSound('next');
+    uiState.mode = 'notebook';
+    updateModeUI();
+    el.binderCover.classList.remove('page-dropping');
+    void el.binderCover.offsetWidth;
+    el.binderCover.classList.add('page-dropping');
+    setTimeout(() => el.binderCover.classList.remove('page-dropping'), 480);
+    renderAll();
     el.taskTitleInput.focus();
     showToast('Opened a fresh task page.');
   }
@@ -1460,9 +1648,40 @@
   }
 
   // Event Listeners
+  el.modeShelfBtn.addEventListener('click', () => setMode('shelf'));
   el.modeNotebookBtn.addEventListener('click', () => setMode('notebook'));
   el.modeCalendarBtn.addEventListener('click', () => setMode('calendar'));
   el.backToNotebookBtn.addEventListener('click', () => setMode('notebook'));
+
+  el.shelfPrevBtn.addEventListener('click', () => {
+    if (uiState.shelfIndex > 0) {
+      uiState.shelfIndex -= 1;
+      playPageFlipSound('prev');
+      renderShelf();
+    }
+  });
+
+  el.shelfNextBtn.addEventListener('click', () => {
+    const books = getShelfBooks();
+    if (uiState.shelfIndex < books.length - 1) {
+      uiState.shelfIndex += 1;
+      playPageFlipSound('next');
+      renderShelf();
+    }
+  });
+
+  el.shelfOpenBookBtn.addEventListener('click', () => {
+    const books = getShelfBooks();
+    const book = books[uiState.shelfIndex];
+    openBookFromShelf(book ? book.id : 'all');
+  });
+
+  el.shelfThemeBtn.addEventListener('click', () => el.themeDialog.showModal());
+
+  el.shelfNewListBtn.addEventListener('click', () => {
+    el.newListForm.classList.remove('hidden');
+    el.newListNameInput.focus();
+  });
 
   el.openRailBtn.addEventListener('click', openMobileRail);
   el.railBackdrop.addEventListener('click', closeMobileRail);
@@ -1525,6 +1744,9 @@
     const list = { id: createId('list'), name, color: uiState.selectedSwatch, createdAt: Date.now() };
     state.lists.push(list);
     state.activeListFilter = list.id;
+    uiState.justAddedShelfBookId = list.id;
+    const books = getShelfBooks();
+    uiState.shelfIndex = books.findIndex((b) => b.id === list.id);
     el.newListNameInput.value = '';
     el.newListForm.classList.add('hidden');
     saveState();
@@ -1705,16 +1927,27 @@
     saveState();
   });
 
-  el.deleteTaskPageBtn.addEventListener('click', async () => {
+  el.deleteTaskPageBtn.addEventListener('click', () => {
+    if (uiState.isFlipping || uiState.isAnimatingBook) return;
     const { visible, task, index } = getCurrentTaskAndIndex();
     if (!task) return;
-    if (task.photoId) await deletePhotoDataUrl(task.photoId);
-    const nextCandidate = visible[index + 1] || visible[index - 1] || null;
-    state.tasks = state.tasks.filter((t) => t.id !== task.id);
-    state.currentTaskId = nextCandidate ? nextCandidate.id : null;
-    saveState();
-    renderAll();
-    showToast('Task page removed.');
+    uiState.isFlipping = true;
+    playPageFlipSound('prev');
+    el.binderSpread.classList.add('crumpling');
+    el.crumpleBall.classList.remove('hidden');
+
+    setTimeout(async () => {
+      if (task.photoId) await deletePhotoDataUrl(task.photoId);
+      const nextCandidate = visible[index + 1] || visible[index - 1] || null;
+      state.tasks = state.tasks.filter((t) => t.id !== task.id);
+      state.currentTaskId = nextCandidate ? nextCandidate.id : null;
+      el.binderSpread.classList.remove('crumpling');
+      el.crumpleBall.classList.add('hidden');
+      uiState.isFlipping = false;
+      saveState();
+      renderAll();
+      showToast('Page crumpled & removed.');
+    }, 520);
   });
 
   // Right Page Journaling, Stickers & Photos
@@ -1925,6 +2158,22 @@
     if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
       e.preventDefault();
       el.searchInput.focus();
+      return;
+    }
+    if (uiState.mode === 'shelf' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+      const books = getShelfBooks();
+      if (e.key === 'ArrowLeft' && uiState.shelfIndex > 0) {
+        uiState.shelfIndex -= 1;
+        playPageFlipSound('prev');
+        renderShelf();
+      } else if (e.key === 'ArrowRight' && uiState.shelfIndex < books.length - 1) {
+        uiState.shelfIndex += 1;
+        playPageFlipSound('next');
+        renderShelf();
+      } else if (e.key === 'Enter') {
+        const book = books[uiState.shelfIndex];
+        if (book) openBookFromShelf(book.id);
+      }
       return;
     }
     if (uiState.mode === 'notebook' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {

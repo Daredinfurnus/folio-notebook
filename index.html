@@ -31,6 +31,7 @@
         </div>
 
         <nav class="mode-switch" role="group" aria-label="Notebook mode">
+          <button type="button" class="mode-btn" id="modeShelfBtn" data-mode="shelf">Shelf</button>
           <button type="button" class="mode-btn active" id="modeNotebookBtn" data-mode="notebook">Pages</button>
           <button type="button" class="mode-btn" id="modeCalendarBtn" data-mode="calendar">Calendar</button>
         </nav>
@@ -160,12 +161,53 @@
         </div>
       </aside>
 
-      <!-- Open Ring-Bound Notebook -->
-      <main class="notebook-stage">
+      <!-- Notebook Stage (Shelf Carousel + Open Ring-Bound Notebook) -->
+      <main class="notebook-stage" id="notebookStage">
+        <!-- MODE 0: Paper-Style Closed Notebook Shelf Carousel -->
+        <section class="shelf-stage hidden" id="shelfStage" aria-label="Notebook shelf">
+          <div class="shelf-header">
+            <h2 class="shelf-title" id="shelfActiveTitle">All Lists</h2>
+            <p class="shelf-subtitle" id="shelfActiveCount">0 Pages</p>
+          </div>
+
+          <div class="shelf-carousel-wrap">
+            <button type="button" class="shelf-nav-btn shelf-prev" id="shelfPrevBtn" aria-label="Previous notebook">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+
+            <div class="shelf-track" id="shelfTrack" role="listbox" aria-label="Notebooks"></div>
+
+            <button type="button" class="shelf-nav-btn shelf-next" id="shelfNextBtn" aria-label="Next notebook">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+
+          <div class="shelf-dock">
+            <button type="button" class="dock-btn" id="shelfThemeBtn" title="Customize cover & paper">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="21" y1="21" y2="21"/><line x1="4" x2="21" y1="14" y2="14"/><line x1="4" x2="21" y1="7" y2="7"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="14" r="2" fill="currentColor"/></svg>
+            </button>
+            <button type="button" class="dock-btn dock-btn-open" id="shelfOpenBookBtn" title="Open selected notebook">
+              Open Notebook
+            </button>
+            <button type="button" class="dock-btn" id="shelfNewListBtn" title="Add new notebook list">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
+            </button>
+          </div>
+        </section>
+
+        <!-- 3D Book-Opening / Closing Transition Cover -->
+        <div class="book-flip-stage hidden" id="bookFlipStage" aria-hidden="true">
+          <div class="book-flip-cover" id="bookFlipCover">
+            <div class="book-flip-spine"></div>
+            <div class="book-flip-face"></div>
+          </div>
+        </div>
+
         <div class="binder-cover" id="binderCover">
           <!-- MODE 1: Task & Journal Two-Page Spread -->
           <div class="binder-spread" id="binderSpread">
             <div class="flip-overlay hidden" id="flipOverlay" aria-hidden="true"></div>
+            <div class="crumple-ball hidden" id="crumpleBall" aria-hidden="true"></div>
 
             <!-- LEFT PAGE: Task Details, Sub-Checklist, Notes & Weekly Streak -->
             <section class="notebook-page page-left" aria-label="Task page">
@@ -182,11 +224,14 @@
 
                 <div class="page-badge-group">
                   <span class="page-counter" id="pageCounter">Page 1 of 1</span>
-                  <button type="button" class="icon-btn" id="deleteTaskPageBtn" title="Delete this task page" aria-label="Delete current task page">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-                    </svg>
-                  </button>
+                  <div class="delete-btn-wrap">
+                    <span class="delete-tooltip" id="deletePageTooltip" role="tooltip">Delete Page</span>
+                    <button type="button" class="icon-btn" id="deleteTaskPageBtn" aria-label="Delete current task page">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </div>
 
