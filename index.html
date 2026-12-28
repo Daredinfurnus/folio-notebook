@@ -489,13 +489,6 @@
                 </div>
               </div>
 
-              <!-- Weekly Activity & Streak Strip -->
-              <footer class="streak-footer">
-                <div class="week-strip" id="weekStrip" aria-label="Weekly activity"></div>
-                <div class="streak-label" id="streakLabel">0 Day Streak</div>
-                <p class="streak-sub" id="streakSub">Cross off a task or write a journal entry today to start your streak.</p>
-              </footer>
-
               <button type="button" class="page-turn-btn page-turn-prev" id="prevPageBtn" aria-label="Flip to previous task page">
                 <span aria-hidden="true">←</span> Prev Page
               </button>
@@ -618,44 +611,44 @@
               </div>
             </section>
           </div>
+        </div>
 
-          <!-- MODE 2: Calendar & Monthly Review Spread -->
-          <div class="binder-spread hidden" id="calendarSpread">
-            <!-- LEFT PAGE: Interactive Monthly Calendar -->
-            <section class="notebook-page page-left" aria-label="Monthly calendar">
-              <div class="calendar-header">
-                <button type="button" class="page-turn-btn" id="prevMonthBtn" aria-label="Previous month">←</button>
-                <div>
-                  <h2 class="cal-title" id="calendarMonthTitle">December 2026</h2>
-                  <div class="cal-subtitle">Select a date to inspect its pages</div>
+        <!-- MODE 2: Minimal Wall-Clip Calendar & Monthly Review (slides in from right to left) -->
+        <section class="wall-calendar-stage hidden" id="calendarSpread" aria-label="Calendar and Monthly Review">
+          <div class="wall-cal-layout">
+            <!-- Hanging Minimal Clip Calendar -->
+            <div class="wall-cal-hanger">
+              <div class="wall-cal-clip" aria-hidden="true">
+                <span class="wall-cal-clip-back"></span>
+                <span class="wall-cal-clip-bar"></span>
+              </div>
+
+              <div class="wall-cal-sheet" id="wallCalSheet" aria-label="Monthly calendar">
+                <div class="wall-cal-head">
+                  <h2 class="wall-cal-month" id="calendarMonthTitle">Dec</h2>
+                  <div class="wall-cal-meta">
+                    <span class="wall-cal-year" id="calendarYearLabel">2026</span>
+                    <div class="wall-cal-nav">
+                      <button type="button" class="wall-nav-btn" id="prevMonthBtn" aria-label="Previous month">←</button>
+                      <button type="button" class="wall-nav-btn" id="nextMonthBtn" aria-label="Next month">→</button>
+                    </div>
+                  </div>
                 </div>
-                <button type="button" class="page-turn-btn" id="nextMonthBtn" aria-label="Next month">→</button>
-              </div>
 
-              <div class="cal-weekdays" aria-hidden="true">
-                <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+                <div class="wall-cal-weekdays" aria-hidden="true">
+                  <span class="wall-wk-col"></span>
+                  <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+                </div>
+                <div class="wall-cal-grid" id="calendarGrid"></div>
               </div>
-              <div class="cal-grid" id="calendarGrid"></div>
-
-              <div class="cal-day-detail">
-                <div class="section-caption" id="selectedDayCaption">Activity on Dec 28</div>
-                <ul class="cal-day-list" id="selectedDayList"></ul>
-              </div>
-            </section>
-
-            <div class="binder-spine" aria-hidden="true">
-              <div class="binder-ring"></div>
-              <div class="binder-ring"></div>
-              <div class="binder-ring"></div>
-              <div class="binder-ring"></div>
             </div>
 
-            <!-- RIGHT PAGE: Weekly & Monthly Digest -->
-            <section class="notebook-page page-right" aria-label="Weekly review digest">
+            <!-- Right Panel: Selected Date Pages + Weekly Summary -->
+            <aside class="wall-review-card" aria-label="Weekly review digest">
               <div class="review-header">
                 <div>
                   <div class="section-caption">Notebook Review</div>
-                  <h2 class="cal-title">Weekly &amp; Monthly Summary</h2>
+                  <h2 class="cal-title">Activity &amp; Summary</h2>
                 </div>
                 <button type="button" class="btn-ink btn-sm" id="copyWeeklyDigestBtn">Copy Digest</button>
               </div>
@@ -667,18 +660,23 @@
                 <div class="stat-pill"><strong id="statStreak">0</strong><span>Day Streak</span></div>
               </div>
 
+              <div class="cal-day-detail">
+                <div class="section-caption" id="selectedDayCaption">Pages for Dec 28</div>
+                <ul class="cal-day-list" id="selectedDayList"></ul>
+              </div>
+
               <div class="digest-box">
                 <div class="section-caption">Last 7 Days — Compiled Entries</div>
                 <div class="digest-content" id="weeklyDigestContent"></div>
               </div>
 
               <div class="right-footer-row">
-                <span class="hint-text">Click any task in the digest to jump straight to its page.</span>
+                <span class="hint-text">Click any item to jump straight to its page.</span>
                 <button type="button" class="page-turn-btn" id="backToNotebookBtn">Back to Pages →</button>
               </div>
-            </section>
+            </aside>
           </div>
-        </div>
+        </section>
       </main>
     </div>
   </div>

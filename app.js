@@ -618,9 +618,11 @@
     nextPageBtn: document.getElementById('nextPageBtn'),
 
     // Calendar elements
+    wallCalSheet: document.getElementById('wallCalSheet'),
     prevMonthBtn: document.getElementById('prevMonthBtn'),
     nextMonthBtn: document.getElementById('nextMonthBtn'),
     calendarMonthTitle: document.getElementById('calendarMonthTitle'),
+    calendarYearLabel: document.getElementById('calendarYearLabel'),
     calendarGrid: document.getElementById('calendarGrid'),
     selectedDayCaption: document.getElementById('selectedDayCaption'),
     selectedDayList: document.getElementById('selectedDayList'),
@@ -1151,6 +1153,7 @@
   }
 
   function renderWeekStrip() {
+    if (!el.weekStrip) return;
     const today = new Date();
     const todayISO = toLocalISODate(today);
     const dayOfWeek = (today.getDay() + 6) % 7;
@@ -1297,54 +1300,79 @@
     });
   }
 
+  function getIsoWeekNumber(date) {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  }
+
   function renderCalendarSpread() {
     const year = uiState.calYear;
     const month = uiState.calMonth;
     const firstOfMonth = new Date(year, month, 1);
-    el.calendarMonthTitle.textContent = firstOfMonth.toLocaleDateString(undefined, {
-      month: 'long',
-      year: 'numeric'
-    });
+    el.calendarMonthTitle.textContent = firstOfMonth.toLocaleDateString('en-US', { month: 'short' });
+    if (el.calendarYearLabel) {
+      el.calendarYearLabel.textContent = String(year);
+    }
 
     const startOffset = (firstOfMonth.getDay() + 6) % 7; // Mon=0..Sun=6
     const gridStart = new Date(year, month, 1 - startOffset);
     const todayISO = toLocalISODate();
 
     el.calendarGrid.textContent = '';
-    for (let i = 0; i < 42; i += 1) {
-      const d = new Date(gridStart);
-      d.setDate(gridStart.getDate() + i);
-      const iso = toLocalISODate(d);
-      const dayTasks = getTasksForDate(iso);
-      const hasDone = dayTasks.some((t) => t.completed);
-      const hasJournal = dayTasks.some((t) => t.journal.trim().length > 0);
+    for (let week = 0; week < 6; week += 1) {
+      const weekRow = document.createElement('div');
+      weekRow.className = 'wall-cal-week';
 
-      const cell = document.createElement('button');
-      cell.type = 'button';
-      cell.className = `cal-cell${d.getMonth() !== month ? ' outside' : ''}${iso === todayISO ? ' today' : ''}${iso === uiState.selectedCalDate ? ' selected' : ''}`;
+      const weekStart = new Date(gridStart);
+      weekStart.setDate(gridStart.getDate() + week * 7);
+      const wkSpan = document.createElement('span');
+      wkSpan.className = 'wall-wk-num';
+      wkSpan.textContent = String(getIsoWeekNumber(weekStart));
+      weekRow.appendChild(wkSpan);
 
-      const numSpan = document.createElement('span');
-      numSpan.textContent = String(d.getDate());
+      for (let col = 0; col < 7; col += 1) {
+        const d = new Date(gridStart);
+        d.setDate(gridStart.getDate() + week * 7 + col);
+        const iso = toLocalISODate(d);
+        const dayTasks = getTasksForDate(iso);
+        const hasDone = dayTasks.some((t) => t.completed);
+        const hasJournal = dayTasks.some((t) => t.journal.trim().length > 0);
 
-      const dots = document.createElement('div');
-      dots.className = 'cal-dots';
-      if (hasDone) {
-        const dot = document.createElement('span');
-        dot.className = 'cal-dot-done';
-        dots.appendChild(dot);
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = `wall-day-btn${d.getMonth() !== month ? ' outside' : ''}${iso === todayISO ? ' today' : ''}${iso === uiState.selectedCalDate ? ' selected' : ''}`;
+
+        const numSpan = document.createElement('span');
+        numSpan.textContent = String(d.getDate());
+        cell.appendChild(numSpan);
+
+        if (hasDone || hasJournal) {
+          const dots = document.createElement('div');
+          dots.className = 'wall-day-dots';
+          if (hasDone) {
+            const dot = document.createElement('span');
+            dot.className = 'cal-dot-done';
+            dots.appendChild(dot);
+          }
+          if (hasJournal) {
+            const dot = document.createElement('span');
+            dot.className = 'cal-dot-journal';
+            dots.appendChild(dot);
+          }
+          cell.appendChild(dots);
+        }
+
+        cell.addEventListener('click', () => {
+          uiState.selectedCalDate = iso;
+          renderCalendarSpread();
+        });
+        weekRow.appendChild(cell);
       }
-      if (hasJournal) {
-        const dot = document.createElement('span');
-        dot.className = 'cal-dot-journal';
-        dots.appendChild(dot);
-      }
 
-      cell.append(numSpan, dots);
-      cell.addEventListener('click', () => {
-        uiState.selectedCalDate = iso;
-        renderCalendarSpread();
-      });
-      el.calendarGrid.appendChild(cell);
+      el.calendarGrid.appendChild(weekRow);
     }
 
     // Selected Day Activity List
@@ -1572,8 +1600,8 @@
     el.modeCalendarBtn.classList.toggle('active', m === 'calendar');
 
     el.shelfStage.classList.toggle('hidden', m !== 'shelf');
-    el.binderCover.classList.toggle('hidden', m === 'shelf');
-    el.pageRail.classList.toggle('hidden', m === 'shelf');
+    el.binderCover.classList.toggle('hidden', m !== 'notebook');
+    el.pageRail.classList.toggle('hidden', m !== 'notebook');
     el.binderSpread.classList.toggle('hidden', m !== 'notebook');
     el.calendarSpread.classList.toggle('hidden', m !== 'calendar');
   }
@@ -1593,8 +1621,13 @@
     uiState.mode = mode;
     updateModeUI();
     if (mode === 'calendar') {
+      playPageFlipSound('next');
+      el.calendarSpread.classList.remove('entering-rtl');
+      void el.calendarSpread.offsetWidth;
+      el.calendarSpread.classList.add('entering-rtl');
       renderCalendarSpread();
     } else {
+      el.calendarSpread.classList.remove('entering-rtl');
       renderAll();
     }
   }
@@ -2251,6 +2284,13 @@
     }
   });
 
+  function animateCalendarSheet(direction) {
+    if (!el.wallCalSheet) return;
+    el.wallCalSheet.classList.remove('flipping-next', 'flipping-prev');
+    void el.wallCalSheet.offsetWidth;
+    el.wallCalSheet.classList.add(direction === 'next' ? 'flipping-next' : 'flipping-prev');
+  }
+
   // Calendar Navigation & Weekly Digest Copy
   el.prevMonthBtn.addEventListener('click', () => {
     uiState.calMonth -= 1;
@@ -2258,7 +2298,9 @@
       uiState.calMonth = 11;
       uiState.calYear -= 1;
     }
+    playPageFlipSound('prev');
     renderCalendarSpread();
+    animateCalendarSheet('prev');
   });
 
   el.nextMonthBtn.addEventListener('click', () => {
@@ -2267,7 +2309,9 @@
       uiState.calMonth = 0;
       uiState.calYear += 1;
     }
+    playPageFlipSound('next');
     renderCalendarSpread();
+    animateCalendarSheet('next');
   });
 
   el.copyWeeklyDigestBtn.addEventListener('click', async () => {
