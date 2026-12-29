@@ -189,7 +189,7 @@
           <button type="button" class="mode-btn" id="modeTimetableBtn" data-mode="timetable">Timetable</button>
         </nav>
 
-        <div class="popover-anchor">
+        <div class="popover-anchor list-anchor">
           <button type="button" class="minimal-trigger" id="listMenuBtn" aria-expanded="false" aria-haspopup="true">
             <span class="list-tab-dot hidden" id="activeListDot"></span>
             <span id="activeListLabel">All Lists</span>
@@ -218,7 +218,7 @@
           <button type="button" class="clear-search-btn hidden" id="clearSearchBtn" aria-label="Clear search">&times;</button>
         </div>
 
-        <div class="popover-anchor">
+        <div class="popover-anchor filter-anchor">
           <button type="button" class="minimal-icon-btn" id="filterMenuBtn" title="Filter pages" aria-label="Filter pages" aria-expanded="false">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
@@ -247,7 +247,7 @@
         </div>
 
         <button type="button" class="minimal-icon-btn" id="cmdPaletteBtn" title="Command Palette (Ctrl/Cmd + K)" aria-label="Command Palette">
-          <span class="kbd-pill">⌘K</span>
+          <span class="kbd-pill">⌘ K</span>
         </button>
 
         <button type="button" class="minimal-icon-btn" id="themeBtn" title="Customize theme" aria-label="Customize theme">
@@ -256,7 +256,7 @@
           </svg>
         </button>
 
-        <div class="popover-anchor">
+        <div class="popover-anchor more-anchor">
           <button type="button" class="minimal-icon-btn" id="moreMenuBtn" title="More options" aria-label="More options" aria-expanded="false">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>
@@ -735,6 +735,7 @@
               >
             </header>
 
+            <div class="tt-mobile-hint" aria-hidden="true">Swipe horizontally for full week →</div>
             <div class="tt-scroll-wrap">
               <div class="tt-board" id="ttBoard">
                 <div class="tt-header-row" id="ttHeaderRow">

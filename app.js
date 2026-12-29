@@ -1976,6 +1976,7 @@
 
   function updateModeUI() {
     const m = uiState.mode;
+    document.body.dataset.mode = m;
     el.modeShelfBtn.classList.toggle('active', m === 'shelf');
     el.modeNotebookBtn.classList.toggle('active', m === 'notebook');
     el.modeCalendarBtn.classList.toggle('active', m === 'calendar');
