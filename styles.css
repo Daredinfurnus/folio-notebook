@@ -4692,15 +4692,16 @@ body[data-paper='evening'] .tt-tone-dot[data-tone='cream'] {
 
 .tt-now-badge {
   position: absolute;
-  left: -48px;
-  top: -8px;
+  right: 6px;
+  top: -9px;
   background: var(--accent);
   color: #fff;
   font-family: var(--font-mono);
   font-size: 0.6rem;
   font-weight: 700;
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
 }
 
 .tt-footer {

@@ -104,7 +104,7 @@
         <div class="onboarding-card hidden" id="onboardNameCard">
           <div class="onboard-step-tag">Step 1 of 2 · Name Notebook</div>
           <h2 class="onboard-heading">Name your journal &amp; to-do list</h2>
-          <p class="onboard-sub">Give this notebook a focus or topic—AI will tailor your lists, starter pages, and quotes around it.</p>
+          <p class="onboard-sub">Give this notebook a title and an optional subtitle to start writing.</p>
 
           <form id="onboardNameForm">
             <label class="dialog-label">
@@ -116,12 +116,7 @@
               <input type="text" id="onboardTopicInput" class="dialog-input" placeholder="e.g., Stay consistent with study blocks and daily notes" maxlength="120">
             </label>
 
-            <div class="topic-chip-row" id="topicChips">
-              <button type="button" class="topic-chip" data-name="Exam & Study Planner" data-topic="Organize lectures, problem sets, and revision notes">Study &amp; Exams</button>
-              <button type="button" class="topic-chip" data-name="Fitness & Habit Log" data-topic="Track workouts, meals, sleep, and daily energy">Fitness &amp; Habits</button>
-              <button type="button" class="topic-chip" data-name="Project & Career Sprint" data-topic="Ship milestones, tasks, and weekly reflections">Work &amp; Projects</button>
-              <button type="button" class="topic-chip" data-name="Creative Sketchbook" data-topic="Capture ideas, drafts, reading notes, and sparks">Creative Journal</button>
-            </div>
+
 
             <div class="dialog-actions">
               <button type="button" class="btn-ghost-sm" id="skipOnboardBtn">Skip Setup</button>
@@ -132,7 +127,7 @@
 
         <!-- Phase 3: Customize Look + AI Key & Tailor -->
         <div class="onboarding-card hidden" id="onboardCustomCard">
-          <div class="onboard-step-tag">Step 2 of 2 · Customize &amp; AI Tailor</div>
+          <div class="onboard-step-tag">Step 2 of 2 · Customize</div>
           <h2 class="onboard-heading">Make it yours</h2>
 
           <div class="theme-group" id="onboardCoverGroup">
@@ -163,7 +158,7 @@
 
           <div class="dialog-actions">
             <button type="button" class="btn-ghost-sm" id="onboardBackBtn">← Back</button>
-            <button type="button" class="btn-ink btn-sm" id="tailorFinishBtn">Tailor &amp; Open ✨</button>
+            <button type="button" class="btn-ink btn-sm" id="tailorFinishBtn">Create &amp; Open</button>
           </div>
         </div>
       </div>
@@ -559,7 +554,6 @@
                 <div class="attachment-controls">
                   <span class="section-caption">Page Journal</span>
                   <div class="attach-btns">
-                    <button type="button" class="btn-chip-sm" id="aiAssistBtn" title="AI writing & task assistant">✨ AI</button>
                     <button type="button" class="btn-chip-sm" id="uploadPhotoBtn" title="Upload or paste an image (Ctrl+V)">+ Photo</button>
                     <input type="file" id="photoFileInput" accept="image/*" hidden>
                     <button type="button" class="btn-chip-sm" id="toggleStickerPickerBtn" title="Add a stamp sticker">+ Sticker</button>
@@ -571,14 +565,7 @@
                   </div>
                 </div>
 
-                <!-- In-Page AI Assist Popover -->
-                <div class="ai-popover hidden" id="aiAssistPopover" role="menu" aria-label="AI assistant actions">
-                  <button type="button" class="popover-menu-item" id="aiBreakStepsBtn">✨ Break task into steps</button>
-                  <button type="button" class="popover-menu-item" id="aiTailorQuoteBtn">✨ Generate quote for task</button>
-                  <button type="button" class="popover-menu-item" id="aiCoachJournalBtn">✨ Coach my journal note</button>
-                  <div class="popover-divider"></div>
-                  <button type="button" class="popover-menu-item" id="aiSetupWizardBtn">New Guided Setup…</button>
-                </div>
+
 
                 <!-- Sticker Picker Popover -->
                 <div class="sticker-picker hidden" id="stickerPicker" role="menu" aria-label="Choose a page sticker">
@@ -726,7 +713,6 @@
             <div class="tt-toolbar">
               <div class="tt-toolbar-left">
                 <button type="button" class="btn-chip-sm" id="ttWeekendToggle" aria-pressed="false">Mon–Fri</button>
-                <button type="button" class="btn-chip-sm" id="ttAiFillBtn" title="Auto-fill schedule from notebook topic">✨ AI Fill</button>
               </div>
               <div class="tt-toolbar-right">
                 <button type="button" class="btn-ink btn-sm" id="ttAddBlockBtn">+ Add Block</button>

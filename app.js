@@ -287,9 +287,7 @@
   };
 
   function createStarterState() {
-    const personalId = 'list_personal';
-    const workId = 'list_work';
-    const groceriesId = 'list_groceries';
+    const generalId = createId('list');
     const now = Date.now();
     const today = toLocalISODate();
     const firstTaskId = createId('task');
@@ -300,77 +298,32 @@
       onboarded: false,
       activeListFilter: 'all',
       currentTaskId: firstTaskId,
-      activityDates: [today],
+      activityDates: [],
       soundEnabled: true,
       quotePoolVersion: 2,
       themeVersion: 2,
       theme: { cover: 'crimson', paper: 'ruled' },
       lists: [
-        { id: personalId, name: 'Personal', color: '#b84a39', createdAt: now - 3000 },
-        { id: workId, name: 'Work', color: '#355c7d', createdAt: now - 2000 },
-        { id: groceriesId, name: 'Groceries', color: '#3b6e52', createdAt: now - 1000 }
+        { id: generalId, name: 'General', color: '#b84a39', createdAt: now }
       ],
       tasks: [
         normalizeTask({
           id: firstTaskId,
-          listId: workId,
-          title: 'Review quarterly project roadmap',
-          note: 'Keep milestone owners aligned before Friday.',
-          steps: [
-            { id: createId('step'), text: 'Check milestone dates', done: true },
-            { id: createId('step'), text: 'Confirm design handoff', done: false },
-            { id: createId('step'), text: 'Share summary notes with team', done: false }
-          ],
-          priority: 'high',
+          listId: generalId,
+          title: '',
+          note: '',
+          steps: [],
+          priority: 'medium',
           dueDate: today,
           completed: false,
-          createdAt: now - 40000,
-          journal: 'Started mapping out Q1 priorities this morning. Breaking the roadmap into smaller checkable steps already makes the week feel lighter.',
-          journalUpdatedAt: now - 15000,
-          location: 'Home Desk',
+          createdAt: now,
+          journal: '',
+          journalUpdatedAt: null,
+          location: '',
           moodIndex: 0,
           promptIndex: 0,
-          sticker: '🎯 Priority'
-        }),
-        normalizeTask({
-          id: createId('task'),
-          listId: personalId,
-          title: 'Schedule dentist checkup',
-          note: 'Ask for a morning slot next week.',
-          steps: [
-            { id: createId('step'), text: 'Find clinic phone number', done: true },
-            { id: createId('step'), text: 'Confirm Tuesday availability', done: false }
-          ],
-          priority: 'medium',
-          dueDate: addDaysISO(3),
-          completed: false,
-          createdAt: now - 30000,
-          journal: 'Reminder to keep Tuesday mornings open for errands and appointments.',
-          journalUpdatedAt: now - 12000,
-          location: 'Study',
-          moodIndex: 1,
-          promptIndex: 1
-        }),
-        normalizeTask({
-          id: createId('task'),
-          listId: groceriesId,
-          title: 'Pick up fresh coffee beans and sourdough',
-          note: 'Medium roast whole beans + olive oil.',
-          steps: [
-            { id: createId('step'), text: 'Whole coffee beans', done: true },
-            { id: createId('step'), text: 'Sourdough loaf', done: true }
-          ],
-          priority: 'low',
-          dueDate: today,
-          completed: true,
-          createdAt: now - 10000,
-          completedAt: now - 5000,
-          journal: 'Stopped by the bakery on the walk back—fresh air helped reset my focus.',
-          journalUpdatedAt: now - 4000,
-          location: 'Corner Bakery',
-          moodIndex: 4,
-          promptIndex: 2,
-          sticker: '☕ Coffee Break'
+          sticker: '',
+          isAutoDraft: false
         })
       ]
     };
@@ -544,7 +497,6 @@
     onboardNameForm: document.getElementById('onboardNameForm'),
     onboardNameInput: document.getElementById('onboardNameInput'),
     onboardTopicInput: document.getElementById('onboardTopicInput'),
-    topicChips: document.getElementById('topicChips'),
     skipOnboardBtn: document.getElementById('skipOnboardBtn'),
 
     onboardCustomCard: document.getElementById('onboardCustomCard'),
@@ -608,12 +560,6 @@
     fontChoices: document.getElementById('fontChoices'),
     spineChoices: document.getElementById('spineChoices'),
     reopenSetupBtn: document.getElementById('reopenSetupBtn'),
-    aiAssistBtn: document.getElementById('aiAssistBtn'),
-    aiAssistPopover: document.getElementById('aiAssistPopover'),
-    aiBreakStepsBtn: document.getElementById('aiBreakStepsBtn'),
-    aiTailorQuoteBtn: document.getElementById('aiTailorQuoteBtn'),
-    aiCoachJournalBtn: document.getElementById('aiCoachJournalBtn'),
-    aiSetupWizardBtn: document.getElementById('aiSetupWizardBtn'),
     moreMenuBtn: document.getElementById('moreMenuBtn'),
     morePopover: document.getElementById('morePopover'),
     soundToggleBtn: document.getElementById('soundToggleBtn'),
@@ -730,7 +676,6 @@
     timetableStage: document.getElementById('timetableStage'),
     timetableSheet: document.getElementById('timetableSheet'),
     ttWeekendToggle: document.getElementById('ttWeekendToggle'),
-    ttAiFillBtn: document.getElementById('ttAiFillBtn'),
     ttAddBlockBtn: document.getElementById('ttAddBlockBtn'),
     ttTitleInput: document.getElementById('ttTitleInput'),
     ttSubtitleInput: document.getElementById('ttSubtitleInput'),
@@ -1652,6 +1597,7 @@
   // Calendar & Weekly Digest Rendering
   function getTasksForDate(isoDate) {
     return state.tasks.filter((t) => {
+      if (isTaskPageBlank(t)) return false;
       const createdISO = toLocalISODate(new Date(t.createdAt));
       const completedISO = t.completedAt ? toLocalISODate(new Date(t.completedAt)) : '';
       const journalISO = t.journalUpdatedAt ? toLocalISODate(new Date(t.journalUpdatedAt)) : '';
@@ -1765,7 +1711,7 @@
     }
 
     // Weekly & Monthly Stats + Digest
-    el.statTotalTasks.textContent = String(state.tasks.length);
+    el.statTotalTasks.textContent = String(state.tasks.filter((t) => !isTaskPageBlank(t)).length);
     el.statCompletedTasks.textContent = String(state.tasks.filter((t) => t.completed).length);
     el.statJournalCount.textContent = String(state.tasks.filter((t) => t.journal.trim().length > 0).length);
     el.statStreak.textContent = String(computeStreak());
@@ -1773,9 +1719,10 @@
     const weekAgoMs = Date.now() - 7 * 86400000;
     const recentTasks = state.tasks.filter(
       (t) =>
-        t.createdAt >= weekAgoMs ||
-        (t.completedAt && t.completedAt >= weekAgoMs) ||
-        (t.journalUpdatedAt && t.journalUpdatedAt >= weekAgoMs)
+        !isTaskPageBlank(t) &&
+        (t.createdAt >= weekAgoMs ||
+          (t.completedAt && t.completedAt >= weekAgoMs) ||
+          (t.journalUpdatedAt && t.journalUpdatedAt >= weekAgoMs))
     );
 
     el.weeklyDigestContent.textContent = '';
@@ -3251,29 +3198,12 @@
       ? { name: state.notebookName && state.notebookName !== 'All Lists' ? state.notebookName : 'Weekly Routine' }
       : getListById(bookId);
     const titleLabel = book?.name || 'Weekly Routine';
-    const extraIds = getExtraShelfBookIds();
-    const bookTasks = state.tasks
-      .filter((t) => (bookId === 'all' ? !extraIds.has(t.listId) : t.listId === bookId))
-      .slice(0, 3);
-    const task1 = bookTasks[0]?.title?.slice(0, 22) || 'Morning Focus';
-    const task2 = bookTasks[1]?.title?.slice(0, 22) || 'Core Practice';
-    const task3 = bookTasks[2]?.title?.slice(0, 22) || 'Evening Review';
 
     return {
       title: 'Weekly Schedule',
       subtitle: `${titleLabel.toUpperCase()} · TIME BLOCKS`,
       showWeekend: false,
-      blocks: [
-        { id: createId('tt'), title: task1, sub: 'Deep Focus Block', startHour: 8, endHour: 10, days: [0, 1], tone: 'sand' },
-        { id: createId('tt'), title: task2, sub: 'Notebook Session', startHour: 10, endHour: 12, days: [0, 1], tone: 'sage' },
-        { id: createId('tt'), title: 'Check-In & Notes', sub: 'Mid-week review', startHour: 10, endHour: 12, days: [3], tone: 'sage' },
-        { id: createId('tt'), title: 'Org / Weekly Prep', sub: 'Quiet Desk', startHour: 8, endHour: 12, days: [4], tone: 'cream' },
-        { id: createId('tt'), title: 'Midday Break & Walk', sub: 'Unplugged reset', startHour: 12, endHour: 14, days: [0, 1, 2, 3, 4], tone: 'sand' },
-        { id: createId('tt'), title: 'Active Sprint', sub: '25m Focus Pill', startHour: 14, endHour: 17, days: [1], tone: 'slate' },
-        { id: createId('tt'), title: task3, sub: 'Journal & Wrap', startHour: 14, endHour: 17, days: [3], tone: 'slate' },
-        { id: createId('tt'), title: 'Skill / Practice', sub: 'Desk Session', startHour: 15, endHour: 18, days: [0], tone: 'accent' },
-        { id: createId('tt'), title: 'Weekly Digest', sub: 'Calendar Seal', startHour: 14, endHour: 16, days: [4], tone: 'sage' }
-      ]
+      blocks: []
     };
   }
 
@@ -3407,18 +3337,24 @@
 
     // Bottom Color Key Legend
     el.ttLegendRow.textContent = '';
-    const tonesToShow = usedTones.size > 0 ? [...usedTones] : ['sand', 'sage', 'accent'];
-    tonesToShow.forEach((tone) => {
-      const item = document.createElement('div');
-      item.className = 'tt-legend-item';
-      const dot = document.createElement('span');
-      dot.className = 'tt-tone-dot';
-      dot.dataset.tone = tone;
-      const txt = document.createElement('span');
-      txt.textContent = TT_TONE_LABELS[tone] || tone;
-      item.append(dot, txt);
-      el.ttLegendRow.appendChild(item);
-    });
+    if (usedTones.size === 0) {
+      const emptyHint = document.createElement('span');
+      emptyHint.className = 'hint-text';
+      emptyHint.textContent = 'Click any hour slot or + Add Block to build your schedule.';
+      el.ttLegendRow.appendChild(emptyHint);
+    } else {
+      [...usedTones].forEach((tone) => {
+        const item = document.createElement('div');
+        item.className = 'tt-legend-item';
+        const dot = document.createElement('span');
+        dot.className = 'tt-tone-dot';
+        dot.dataset.tone = tone;
+        const txt = document.createElement('span');
+        txt.textContent = TT_TONE_LABELS[tone] || tone;
+        item.append(dot, txt);
+        el.ttLegendRow.appendChild(item);
+      });
+    }
   }
 
   function populateTtTimeSelects() {
@@ -3495,18 +3431,6 @@
   }
   if (el.ttAddBlockBtn) {
     el.ttAddBlockBtn.addEventListener('click', () => openTtBlockDialog(null, 0, 9));
-  }
-  if (el.ttAiFillBtn) {
-    el.ttAiFillBtn.addEventListener('click', () => {
-      const tt = getActiveTimetable();
-      const bookId = getActiveTimetableBookId();
-      const fresh = createDefaultTimetableForBook(bookId);
-      tt.blocks = fresh.blocks;
-      playSfx('sparkle');
-      saveState();
-      renderTimetable();
-      showToast('AI refreshed weekly timetable from your notebook!');
-    });
   }
   if (el.ttDayChips) {
     el.ttDayChips.addEventListener('click', (e) => {
@@ -4247,46 +4171,10 @@
     };
   }
 
-  async function tailorNotebookWithAI(notebookName, topicGoal, options = {}) {
+  function createConfiguredNotebook(notebookName, topicGoal, options = {}) {
     const { asNewBook = false, bookTheme = null } = options;
-    let plan = null;
-    if (getAiKey()) {
-      try {
-        const prompt = `You are designing a minimalist task & journal notebook titled "${notebookName}" with user goal "${topicGoal || 'General organization and reflection'}".
-Return strict JSON with this exact shape:
-{
-  "lists": [
-    { "name": "Short list name", "color": "#b84a39" }
-  ],
-  "tasks": [
-    {
-      "listIdx": 0,
-      "title": "Actionable task title",
-      "note": "Brief 1-sentence note",
-      "priority": "high",
-      "steps": ["Step 1", "Step 2", "Step 3"],
-      "quoteTitle": "2-word theme",
-      "quoteText": "Original encouraging quote tailored to ${notebookName}",
-      "journal": "Short thoughtful starter reflection",
-      "sticker": "✨ Spark"
-    }
-  ]
-}
-Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b07521, #6b4c7a) and 4 concise tasks tailored specifically to "${notebookName}".`;
-        const aiResult = await callGeminiJSON(prompt);
-        if (aiResult && Array.isArray(aiResult.lists) && Array.isArray(aiResult.tasks) && aiResult.tasks.length > 0) {
-          plan = aiResult;
-        }
-      } catch {
-        plan = null;
-      }
-    }
-
-    if (!plan) {
-      plan = generateSmartLocalPlan(notebookName, topicGoal);
-    }
-
     const now = Date.now();
+    const today = toLocalISODate();
     const chosenTheme = bookTheme ? { ...bookTheme } : { ...state.theme };
     const chosenPal = COVER_PALETTES[chosenTheme.cover] || COVER_PALETTES.crimson;
 
@@ -4300,80 +4188,71 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
         bookTheme: chosenTheme,
         createdAt: now
       };
-      const addedTasks = plan.tasks.map((t, idx) =>
-        normalizeTask({
-          id: createId('task'),
-          listId: newBookList.id,
-          title: String(t.title || 'New Task').slice(0, 140),
-          note: String(t.note || '').slice(0, 240),
-          steps: Array.isArray(t.steps)
-            ? t.steps.slice(0, 5).map((s) => ({ id: createId('step'), text: String(s), done: false }))
-            : [],
-          priority: ['high', 'medium', 'low'].includes(t.priority) ? t.priority : 'medium',
-          dueDate: t.dueDate || (idx === 0 ? toLocalISODate() : addDaysISO(idx)),
-          completed: false,
-          createdAt: now - (10000 - idx * 1000),
-          journal: String(t.journal || ''),
-          journalUpdatedAt: t.journal ? now : null,
-          promptIndex: idx % PROMPTS.length,
-          customPrompt: t.quoteText
-            ? { title: String(t.quoteTitle || 'Tailored Focus'), text: String(t.quoteText) }
-            : null,
-          sticker: typeof t.sticker === 'string' ? t.sticker : ''
-        })
-      );
+      const blankPage = normalizeTask({
+        id: createId('task'),
+        listId: newBookList.id,
+        title: '',
+        note: '',
+        steps: [],
+        priority: 'medium',
+        dueDate: today,
+        completed: false,
+        createdAt: now,
+        journal: '',
+        journalUpdatedAt: null,
+        location: '',
+        moodIndex: 0,
+        promptIndex: 0,
+        sticker: '',
+        isAutoDraft: false
+      });
       if (!state.primaryBookTheme && uiState.savedThemeBackup) {
         state.primaryBookTheme = { ...uiState.savedThemeBackup };
       }
       state.onboarded = true;
       state.lists.push(newBookList);
-      state.tasks.push(...addedTasks);
+      state.tasks.push(blankPage);
       state.activeListFilter = newBookList.id;
-      state.currentTaskId = addedTasks[0]?.id || state.currentTaskId;
+      state.currentTaskId = blankPage.id;
       uiState.justAddedShelfBookId = newBookList.id;
       saveState();
       return newBookList.id;
     }
 
-    const createdLists = plan.lists.slice(0, 5).map((l, idx) => ({
+    const defaultList = {
       id: createId('list'),
-      name: String(l.name || `List ${idx + 1}`).slice(0, 28),
-      color: l.color || ['#b84a39', '#355c7d', '#3b6e52', '#b07521'][idx % 4],
-      createdAt: now - (5000 - idx * 500)
-    }));
-
-    const createdTasks = plan.tasks.map((t, idx) => {
-      const targetList = createdLists[t.listIdx] || createdLists[0];
-      return normalizeTask({
-        id: createId('task'),
-        listId: targetList.id,
-        title: String(t.title || 'New Task').slice(0, 140),
-        note: String(t.note || '').slice(0, 240),
-        steps: Array.isArray(t.steps)
-          ? t.steps.slice(0, 5).map((s) => ({ id: createId('step'), text: String(s), done: false }))
-          : [],
-        priority: ['high', 'medium', 'low'].includes(t.priority) ? t.priority : 'medium',
-        dueDate: t.dueDate || (idx === 0 ? toLocalISODate() : addDaysISO(idx)),
-        completed: false,
-        createdAt: now - (10000 - idx * 1000),
-        journal: String(t.journal || ''),
-        journalUpdatedAt: t.journal ? now : null,
-        promptIndex: idx % PROMPTS.length,
-        customPrompt: t.quoteText
-          ? { title: String(t.quoteTitle || 'Tailored Focus'), text: String(t.quoteText) }
-          : null,
-        sticker: typeof t.sticker === 'string' ? t.sticker : ''
-      });
+      name: 'General',
+      color: chosenPal.accent,
+      createdAt: now
+    };
+    const blankPage = normalizeTask({
+      id: createId('task'),
+      listId: defaultList.id,
+      title: '',
+      note: '',
+      steps: [],
+      priority: 'medium',
+      dueDate: today,
+      completed: false,
+      createdAt: now,
+      journal: '',
+      journalUpdatedAt: null,
+      location: '',
+      moodIndex: 0,
+      promptIndex: 0,
+      sticker: '',
+      isAutoDraft: false
     });
 
     state.notebookName = notebookName;
     state.notebookTopic = topicGoal;
     state.primaryBookTheme = chosenTheme;
     state.onboarded = true;
-    state.lists = createdLists;
-    state.tasks = createdTasks;
+    state.lists = [defaultList];
+    state.tasks = [blankPage];
+    state.timetables = {};
     state.activeListFilter = 'all';
-    state.currentTaskId = createdTasks[0]?.id || null;
+    state.currentTaskId = blankPage.id;
     saveState();
     return 'all';
   }
@@ -4611,15 +4490,6 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     el.heroBookSub.textContent = val || 'Tasks & Journal';
   });
 
-  el.topicChips.addEventListener('click', (e) => {
-    const chip = e.target.closest('.topic-chip');
-    if (!chip) return;
-    el.onboardNameInput.value = chip.dataset.name;
-    el.onboardTopicInput.value = chip.dataset.topic;
-    el.heroBookTitle.textContent = chip.dataset.name;
-    el.heroBookSub.textContent = chip.dataset.topic;
-  });
-
   el.skipOnboardBtn.addEventListener('click', () => {
     if (uiState.wizardMode === 'new-book' && uiState.savedThemeBackup) {
       state.theme = { ...uiState.savedThemeBackup };
@@ -4691,18 +4561,14 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
     el.onboardNameCard.classList.remove('hidden');
   });
 
-  el.tailorFinishBtn.addEventListener('click', async () => {
+  el.tailorFinishBtn.addEventListener('click', () => {
     closeHeroBookPreview();
     const title = el.onboardNameInput.value.trim() || 'My Notebook';
     const topic = el.onboardTopicInput.value.trim();
     const asNewBook = uiState.wizardMode === 'new-book';
     uiState.wizardMode = 'onboarding';
 
-    el.tailorFinishBtn.disabled = true;
-    el.tailorFinishBtn.textContent = 'Tailoring…';
-    const createdBookId = await tailorNotebookWithAI(title, topic, { asNewBook, bookTheme: { ...state.theme } });
-    el.tailorFinishBtn.disabled = false;
-    el.tailorFinishBtn.textContent = 'Tailor & Open ✨';
+    const createdBookId = createConfiguredNotebook(title, topic, { asNewBook, bookTheme: { ...state.theme } });
     playSfx('sparkle');
 
     uiState.mode = 'shelf';
@@ -4717,118 +4583,9 @@ Include 3 lists (with distinct hex colors from #b84a39, #355c7d, #3b6e52, #b0752
       setTimeout(() => {
         el.authLanding.classList.add('hidden');
         el.authLanding.classList.remove('fading-out', 'book-gliding-center');
-        showToast(`Tailored "${title}" for you!`);
+        showToast(`Created "${title}"!`);
       }, 360);
     }, 520);
-  });
-
-  // In-Page AI Assist Actions
-  el.aiAssistBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    el.stickerPicker.classList.add('hidden');
-    el.aiAssistPopover.classList.toggle('hidden');
-  });
-
-  el.aiBreakStepsBtn.addEventListener('click', async () => {
-    el.aiAssistPopover.classList.add('hidden');
-    const { task } = getCurrentTaskAndIndex();
-    if (!task) return;
-    let steps = null;
-    if (getAiKey()) {
-      try {
-        const res = await callGeminiJSON(
-          `Break the task "${task.title}" (note: "${task.note}") into 3 short actionable checklist steps. Return JSON: {"steps": ["...", "...", "..."]}`
-        );
-        if (Array.isArray(res?.steps)) steps = res.steps;
-      } catch {
-        steps = null;
-      }
-    }
-    if (!steps) {
-      const base = task.title || 'this task';
-      steps = [
-        `Gather what you need for ${base}`,
-        `Complete the core 20-minute focus block`,
-        `Review and mark ${base} complete`
-      ];
-    }
-    steps.slice(0, 4).forEach((text) => {
-      task.steps.push({ id: createId('step'), text: String(text), done: false });
-    });
-    playSfx('sparkle');
-    saveState();
-    renderSubChecklist(task);
-    showToast('AI added action steps!');
-  });
-
-  el.aiTailorQuoteBtn.addEventListener('click', async () => {
-    el.aiAssistPopover.classList.add('hidden');
-    const { task } = getCurrentTaskAndIndex();
-    if (!task) return;
-    let quote = null;
-    if (getAiKey()) {
-      try {
-        const res = await callGeminiJSON(
-          `Write one brief, original calming reflection quote tailored to the task "${task.title}". Return JSON: {"title": "2-word title", "text": "one sentence"}`
-        );
-        if (res?.text) quote = { title: String(res.title || 'AI Reflection'), text: String(res.text) };
-      } catch {
-        quote = null;
-      }
-    }
-    if (!quote) {
-      quote = {
-        title: 'Tailored Focus',
-        text: `Approach "${task.title || 'this page'}" calmly—one finished step creates all the momentum you need.`
-      };
-    }
-    task.customPrompt = quote;
-    playSfx('sparkle');
-    saveState();
-    el.promptTitle.textContent = quote.title;
-    el.promptText.textContent = quote.text;
-    showToast('Updated quote for this page.');
-  });
-
-  el.aiCoachJournalBtn.addEventListener('click', async () => {
-    el.aiAssistPopover.classList.add('hidden');
-    const { task } = getCurrentTaskAndIndex();
-    if (!task) return;
-    let insight = '';
-    if (getAiKey()) {
-      try {
-        const res = await callGeminiJSON(
-          `Given task "${task.title}" and journal note "${task.journal || 'Just getting started'}", give a supportive 1-sentence reflection and 1 suggested next step. Return JSON: {"insight": "..."}`
-        );
-        if (res?.insight) insight = String(res.insight);
-      } catch {
-        insight = '';
-      }
-    }
-    if (!insight) {
-      insight = task.journal.trim()
-        ? `AI Note: Notice the progress you've already captured on "${task.title}"—keep your next step small and concrete.`
-        : `AI Note: Start by writing one honest sentence about what feels easiest to tackle first on "${task.title}".`;
-    }
-    const sep = task.journal.trim() ? '\n\n' : '';
-    task.journal = `${task.journal.trimEnd()}${sep}${insight}`;
-    task.journalUpdatedAt = Date.now();
-    recordActivityToday();
-    playSfx('sparkle');
-    saveState();
-    el.journalTextarea.value = task.journal;
-    el.journalTimeStamp.textContent = formatTimestamp(task.journalUpdatedAt);
-    renderWeekStrip();
-    showToast('AI insight added to journal.');
-  });
-
-  el.aiSetupWizardBtn.addEventListener('click', () => {
-    el.aiAssistPopover.classList.add('hidden');
-    openGuidedSetup();
-  });
-
-  document.addEventListener('click', () => {
-    el.aiAssistPopover.classList.add('hidden');
   });
 
   populateOnboardCoverChoices();
