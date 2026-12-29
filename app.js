@@ -231,6 +231,8 @@
       sticker: typeof task.sticker === 'string' ? task.sticker : '',
       photoId: typeof task.photoId === 'string' ? task.photoId : '',
       photoCaption: typeof task.photoCaption === 'string' ? task.photoCaption : '',
+      pinned: Boolean(task.pinned),
+      sketchData: typeof task.sketchData === 'string' ? task.sketchData : '',
       isAutoDraft: Boolean(task.isAutoDraft)
     };
   }
@@ -245,7 +247,8 @@
       (!Array.isArray(task.steps) || task.steps.length === 0) &&
       !task.completed &&
       !task.photoId &&
-      !task.sticker
+      !task.sticker &&
+      !task.sketchData
     );
   }
 
@@ -463,6 +466,7 @@
           spine: parsed.theme?.spine || 'classic'
         },
         primaryBookTheme: parsed.primaryBookTheme || null,
+        sealedDates: Array.isArray(parsed.sealedDates) ? parsed.sealedDates : [],
         lists: parsed.lists,
         tasks
       };
@@ -612,7 +616,9 @@
     morePopover: document.getElementById('morePopover'),
     soundToggleBtn: document.getElementById('soundToggleBtn'),
     soundStatusLabel: document.getElementById('soundStatusLabel'),
+    printSpreadBtn: document.getElementById('printSpreadBtn'),
     syncBtn: document.getElementById('syncBtn'),
+    cmdPaletteBtn: document.getElementById('cmdPaletteBtn'),
     syncDot: document.getElementById('syncDot'),
     syncPillLabel: document.getElementById('syncPillLabel'),
     exportBtn: document.getElementById('exportBtn'),
@@ -674,6 +680,17 @@
     locationInput: document.getElementById('locationInput'),
     prevPageBtn: document.getElementById('prevPageBtn'),
     nextPageBtn: document.getElementById('nextPageBtn'),
+    pageCornerPrev: document.getElementById('pageCornerPrev'),
+    pageCornerNext: document.getElementById('pageCornerNext'),
+    dragFlipSheet: document.getElementById('dragFlipSheet'),
+    pinRibbonBtn: document.getElementById('pinRibbonBtn'),
+    focusTimerBtn: document.getElementById('focusTimerBtn'),
+    focusModeBtn: document.getElementById('focusModeBtn'),
+    focusTimerLabel: document.getElementById('focusTimerLabel'),
+    toggleSketchBtn: document.getElementById('toggleSketchBtn'),
+    marginSketchWrap: document.getElementById('marginSketchWrap'),
+    marginSketchCanvas: document.getElementById('marginSketchCanvas'),
+    clearSketchBtn: document.getElementById('clearSketchBtn'),
 
     // Calendar elements
     wallCalSheet: document.getElementById('wallCalSheet'),
@@ -690,7 +707,22 @@
     statStreak: document.getElementById('statStreak'),
     weeklyDigestContent: document.getElementById('weeklyDigestContent'),
     copyWeeklyDigestBtn: document.getElementById('copyWeeklyDigestBtn'),
+    wrapUpTodayBtn: document.getElementById('wrapUpTodayBtn'),
+    wrapUpBanner: document.getElementById('wrapUpBanner'),
+    wrapUpSummaryText: document.getElementById('wrapUpSummaryText'),
+    carryTomorrowBtn: document.getElementById('carryTomorrowBtn'),
     backToNotebookBtn: document.getElementById('backToNotebookBtn'),
+
+    // Lightbox & Command Palette
+    polaroidLightbox: document.getElementById('polaroidLightbox'),
+    closeLightboxBtn: document.getElementById('closeLightboxBtn'),
+    lightboxImg: document.getElementById('lightboxImg'),
+    lightboxCaption: document.getElementById('lightboxCaption'),
+    lightboxDate: document.getElementById('lightboxDate'),
+    commandPaletteDialog: document.getElementById('commandPaletteDialog'),
+    paletteSearchInput: document.getElementById('paletteSearchInput'),
+    closePaletteBtn: document.getElementById('closePaletteBtn'),
+    paletteResults: document.getElementById('paletteResults'),
 
     // Dialogs
     renameListDialog: document.getElementById('renameListDialog'),
@@ -933,13 +965,14 @@
     try {
       const { ctx, out } = audio;
       const now = ctx.currentTime;
+      const pitchJitter = 0.94 + Math.random() * 0.12;
 
       if (type === 'ui-click') {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(980, now);
-        osc.frequency.exponentialRampToValueAtTime(420, now + 0.028);
+        osc.frequency.setValueAtTime(980 * pitchJitter, now);
+        osc.frequency.exponentialRampToValueAtTime(420 * pitchJitter, now + 0.028);
         gain.gain.setValueAtTime(0.001, now);
         gain.gain.linearRampToValueAtTime(0.04, now + 0.004);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
@@ -947,6 +980,57 @@
         gain.connect(out);
         osc.start(now);
         osc.stop(now + 0.036);
+        return;
+      }
+
+      if (type === 'corner-rustle') {
+        const noiseBuffer = createPinkNoiseBuffer(ctx, 0.08);
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.setValueAtTime(2200 * pitchJitter, now);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.045, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(out);
+        src.start(now, 0, 0.075);
+        return;
+      }
+
+      if (type === 'clip-snap' || type === 'tape-stick') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(type === 'clip-snap' ? 320 : 1480 * pitchJitter, now);
+        osc.frequency.exponentialRampToValueAtTime(type === 'clip-snap' ? 140 : 620, now + 0.032);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.035, now + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
+        osc.connect(gain);
+        gain.connect(out);
+        osc.start(now);
+        osc.stop(now + 0.042);
+        return;
+      }
+
+      if (type === 'bell') {
+        [659.25, 1318.5].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(i === 0 ? 0.09 : 0.04, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+          osc.connect(gain);
+          gain.connect(out);
+          osc.start(now);
+          osc.stop(now + 0.9);
+        });
         return;
       }
 
@@ -1296,7 +1380,10 @@
       numSpan.textContent = `P.${String(idx + 1).padStart(2, '0')}`;
 
       const marker = document.createElement('span');
-      if (task.completed) {
+      if (task.pinned) {
+        marker.textContent = '📌';
+        marker.title = 'Pinned page';
+      } else if (task.completed) {
         marker.textContent = '✓';
         marker.style.color = '#3b6e52';
       } else if (list) {
@@ -1451,11 +1538,26 @@
     el.deleteTaskPageBtn.classList.toggle('hidden', !hasTask);
 
     el.prevPageBtn.disabled = !hasTask || index <= 0;
+    if (el.pageCornerPrev) {
+      el.pageCornerPrev.classList.toggle('is-disabled', !hasTask || index <= 0);
+    }
     el.nextPageBtn.disabled = false;
     el.nextPageBtn.title = !hasTask || index >= visible.length - 1
       ? 'Flip to a fresh blank page'
       : 'Flip to next task page';
     el.pageCounter.textContent = hasTask ? `Page ${index + 1} of ${visible.length}` : 'Page 0 of 0';
+
+    if (el.binderSpread) {
+      const leftLayers = Math.min(4, Math.max(1, index));
+      const rightLayers = Math.min(4, Math.max(1, visible.length - 1 - index));
+      el.binderSpread.style.setProperty('--stack-left', `${-2 - leftLayers}px 0 0 #efeae0, ${-4 - leftLayers * 1.5}px 1px 0 #dfd6c8`);
+      el.binderSpread.style.setProperty('--stack-right', `${2 + rightLayers}px 0 0 #efeae0, ${4 + rightLayers * 1.5}px 1px 0 #dfd6c8`);
+    }
+
+    if (el.pinRibbonBtn) {
+      el.pinRibbonBtn.classList.toggle('pinned', Boolean(task?.pinned));
+      el.pinRibbonBtn.setAttribute('aria-pressed', String(Boolean(task?.pinned)));
+    }
 
     const displayDate = task ? new Date(task.createdAt) : new Date();
     el.pageDayLabel.textContent = displayDate.toLocaleDateString(undefined, { weekday: 'long' });
@@ -1514,6 +1616,7 @@
     el.journalTextarea.value = task.journal;
     el.locationInput.value = task.location;
     renderAttachment(task);
+    if (typeof loadSketchForTask === 'function') loadSketchForTask(task);
   }
 
   // Calendar & Weekly Digest Rendering
@@ -1567,9 +1670,10 @@
         const hasDone = dayTasks.some((t) => t.completed);
         const hasJournal = dayTasks.some((t) => t.journal.trim().length > 0);
 
+        const isSealed = Array.isArray(state.sealedDates) && state.sealedDates.includes(iso);
         const cell = document.createElement('button');
         cell.type = 'button';
-        cell.className = `wall-day-btn${d.getMonth() !== month ? ' outside' : ''}${iso === todayISO ? ' today' : ''}${iso === uiState.selectedCalDate ? ' selected' : ''}`;
+        cell.className = `wall-day-btn${d.getMonth() !== month ? ' outside' : ''}${iso === todayISO ? ' today' : ''}${iso === uiState.selectedCalDate ? ' selected' : ''}${isSealed ? ' sealed' : ''}`;
 
         const numSpan = document.createElement('span');
         numSpan.textContent = String(d.getDate());
@@ -1724,6 +1828,7 @@
         spine: '#24211c',
         isThemeBook: Boolean(l.bookTheme),
         bookTheme: l.bookTheme || null,
+        hasPinned: state.tasks.some((t) => t.listId === l.id && t.pinned),
         count: state.tasks.filter((t) => t.listId === l.id).length
       }));
     return [
@@ -1732,6 +1837,7 @@
         name: state.notebookName && state.notebookName !== 'All Lists' ? state.notebookName : 'My Notebook',
         isThemeBook: true,
         bookTheme: primaryTheme,
+        hasPinned: state.tasks.some((t) => !extraBookIds.has(t.listId) && t.pinned),
         count: state.tasks.filter((t) => !extraBookIds.has(t.listId)).length
       },
       ...extraBooks
@@ -1808,6 +1914,12 @@
 
       face.append(motif, titleWrap);
       card.append(spine, face);
+      if (book.hasPinned) {
+        const pinTab = document.createElement('span');
+        pinTab.className = 'shelf-book-pin';
+        pinTab.setAttribute('aria-hidden', 'true');
+        card.appendChild(pinTab);
+      }
 
       card.addEventListener('click', () => {
         if (offset !== 0) {
@@ -2723,11 +2835,467 @@
     const digestText = lines.length > 0 ? lines.join('\n\n') : 'No entries in the last 7 days.';
     try {
       await navigator.clipboard.writeText(digestText);
+      playSfx('ui-click');
       showToast('Weekly digest copied!');
     } catch {
       showToast('Could not access clipboard.');
     }
   });
+
+  // -------------------------------------------------------------------------
+  // Bookmark Ribbon Pinning, Quiet Focus Timer, Margin Sketch Pad, Lightbox,
+  // Corner-Drag Turning, Wrap Up Today, Print, and Ctrl/Cmd + K Palette
+  // -------------------------------------------------------------------------
+  if (el.printSpreadBtn) {
+    el.printSpreadBtn.addEventListener('click', () => {
+      closeAllTopPopovers();
+      window.print();
+    });
+  }
+
+  if (el.pinRibbonBtn) {
+    el.pinRibbonBtn.addEventListener('click', () => {
+      const { visible, task, index } = getCurrentTaskAndIndex();
+      if (!task) return;
+      task.pinned = !task.pinned;
+      playSfx(task.pinned ? 'step-add' : 'check-off');
+      saveState();
+      el.pinRibbonBtn.classList.toggle('pinned', task.pinned);
+      el.pinRibbonBtn.setAttribute('aria-pressed', String(task.pinned));
+      renderPageRail(visible, index);
+      showToast(task.pinned ? 'Pinned page with bookmark ribbon.' : 'Unpinned bookmark ribbon.');
+    });
+  }
+
+  // Quiet Paper Focus Timer (25m / 20m)
+  let focusDurationMins = 25;
+  let focusRemainingSec = focusDurationMins * 60;
+  let focusInterval = null;
+
+  function renderFocusTimer() {
+    if (!el.focusTimerLabel) return;
+    const mins = String(Math.floor(focusRemainingSec / 60)).padStart(2, '0');
+    const secs = String(focusRemainingSec % 60).padStart(2, '0');
+    el.focusTimerLabel.textContent = `${mins}:${secs}`;
+    const dot = el.focusTimerBtn?.querySelector('.focus-dot');
+    if (dot) dot.classList.toggle('running', Boolean(focusInterval));
+  }
+
+  function stopFocusTimer() {
+    if (focusInterval) {
+      clearInterval(focusInterval);
+      focusInterval = null;
+    }
+    renderFocusTimer();
+  }
+
+  if (el.focusModeBtn) {
+    el.focusModeBtn.addEventListener('click', () => {
+      stopFocusTimer();
+      focusDurationMins = focusDurationMins === 25 ? 20 : 25;
+      focusRemainingSec = focusDurationMins * 60;
+      el.focusModeBtn.textContent = `${focusDurationMins}m`;
+      playSfx('ui-click');
+      renderFocusTimer();
+    });
+  }
+
+  if (el.focusTimerBtn) {
+    el.focusTimerBtn.addEventListener('click', () => {
+      playSfx('ui-click');
+      if (focusInterval) {
+        stopFocusTimer();
+        return;
+      }
+      if (focusRemainingSec <= 0) focusRemainingSec = focusDurationMins * 60;
+      focusInterval = setInterval(() => {
+        focusRemainingSec -= 1;
+        if (focusRemainingSec <= 0) {
+          focusRemainingSec = 0;
+          stopFocusTimer();
+          playSfx('bell');
+          const { task } = getCurrentTaskAndIndex();
+          if (task) {
+            const stamp = `Focused ${focusDurationMins}m on this page.`;
+            task.journal = task.journal.trim() ? `${task.journal.trimEnd()}\n${stamp}` : stamp;
+            task.journalUpdatedAt = Date.now();
+            recordActivityToday();
+            saveState();
+            el.journalTextarea.value = task.journal;
+            el.journalTimeStamp.textContent = formatTimestamp(task.journalUpdatedAt);
+          }
+          showToast(`${focusDurationMins}-minute focus block complete!`);
+        } else {
+          renderFocusTimer();
+        }
+      }, 1000);
+      renderFocusTimer();
+    });
+  }
+
+  // Optional Margin Sketch Pad (HiDPI & Evening Ink Contrast Aware)
+  let isSketchOpen = false;
+  let isDrawingSketch = false;
+
+  function resizeAndRedrawSketch(task) {
+    const canvas = el.marginSketchCanvas;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(rect.width * dpr);
+    canvas.height = Math.floor(112 * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, rect.width, 112);
+    if (task?.sketchData) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, rect.width, 112);
+      };
+      img.src = task.sketchData;
+    }
+  }
+
+  function loadSketchForTask(task) {
+    if (!el.marginSketchWrap) return;
+    const hasSketch = Boolean(task?.sketchData);
+    isSketchOpen = hasSketch || isSketchOpen;
+    el.marginSketchWrap.classList.toggle('hidden', !isSketchOpen || !task);
+    if (el.toggleSketchBtn) {
+      el.toggleSketchBtn.setAttribute('aria-pressed', String(isSketchOpen));
+    }
+    if (isSketchOpen && task) {
+      requestAnimationFrame(() => resizeAndRedrawSketch(task));
+    }
+  }
+
+  if (el.toggleSketchBtn) {
+    el.toggleSketchBtn.addEventListener('click', () => {
+      const { task } = getCurrentTaskAndIndex();
+      if (!task) return;
+      isSketchOpen = !isSketchOpen;
+      playSfx('ui-click');
+      el.marginSketchWrap.classList.toggle('hidden', !isSketchOpen);
+      el.toggleSketchBtn.setAttribute('aria-pressed', String(isSketchOpen));
+      if (isSketchOpen) requestAnimationFrame(() => resizeAndRedrawSketch(task));
+    });
+  }
+
+  if (el.marginSketchCanvas) {
+    const getPos = (evt) => {
+      const rect = el.marginSketchCanvas.getBoundingClientRect();
+      return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };
+    };
+    el.marginSketchCanvas.addEventListener('pointerdown', (e) => {
+      const { task } = getCurrentTaskAndIndex();
+      if (!task) return;
+      isDrawingSketch = true;
+      el.marginSketchCanvas.setPointerCapture(e.pointerId);
+      const ctx = el.marginSketchCanvas.getContext('2d');
+      const pt = getPos(e);
+      ctx.strokeStyle = state.theme.paper === 'evening' ? '#eee7d8' : '#1a1818';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+    });
+    el.marginSketchCanvas.addEventListener('pointermove', (e) => {
+      if (!isDrawingSketch) return;
+      const ctx = el.marginSketchCanvas.getContext('2d');
+      const pt = getPos(e);
+      ctx.lineTo(pt.x, pt.y);
+      ctx.stroke();
+    });
+    const finishSketchStroke = () => {
+      if (!isDrawingSketch) return;
+      isDrawingSketch = false;
+      const { task } = getCurrentTaskAndIndex();
+      if (task) {
+        task.sketchData = el.marginSketchCanvas.toDataURL('image/png');
+        saveState();
+      }
+    };
+    el.marginSketchCanvas.addEventListener('pointerup', finishSketchStroke);
+    el.marginSketchCanvas.addEventListener('pointercancel', finishSketchStroke);
+  }
+
+  if (el.clearSketchBtn) {
+    el.clearSketchBtn.addEventListener('click', () => {
+      const { task } = getCurrentTaskAndIndex();
+      if (!task || !el.marginSketchCanvas) return;
+      const ctx = el.marginSketchCanvas.getContext('2d');
+      ctx.clearRect(0, 0, el.marginSketchCanvas.width, el.marginSketchCanvas.height);
+      task.sketchData = '';
+      playSfx('crumple');
+      saveState();
+    });
+  }
+
+  // Polaroid Lightbox
+  if (el.polaroidImg && el.polaroidLightbox) {
+    el.polaroidImg.addEventListener('click', () => {
+      const { task } = getCurrentTaskAndIndex();
+      if (!task || !el.polaroidImg.src) return;
+      el.lightboxImg.src = el.polaroidImg.src;
+      el.lightboxCaption.textContent = task.photoCaption || task.title || 'Page Snapshot';
+      el.lightboxDate.textContent = new Date(task.createdAt).toLocaleDateString(undefined, {
+        month: 'short', day: 'numeric', year: 'numeric'
+      });
+      playSfx('ui-click');
+      el.polaroidLightbox.showModal();
+    });
+    el.closeLightboxBtn.addEventListener('click', () => el.polaroidLightbox.close());
+    el.polaroidLightbox.addEventListener('click', (e) => {
+      if (e.target === el.polaroidLightbox) el.polaroidLightbox.close();
+    });
+  }
+
+  // Interactive Corner Drag Page Turning (>= 35% Snaps, < 35% Springs Back)
+  let dragTurnState = null;
+  let lastRustleAt = 0;
+
+  function setupCornerDrag(cornerEl, direction) {
+    if (!cornerEl || !el.dragFlipSheet) return;
+    cornerEl.addEventListener('mouseenter', () => {
+      const now = Date.now();
+      if (now - lastRustleAt > 400) {
+        lastRustleAt = now;
+        playSfx('corner-rustle');
+      }
+    });
+    cornerEl.addEventListener('pointerdown', (e) => {
+      if (uiState.isFlipping || uiState.mode !== 'notebook') return;
+      const { index } = getCurrentTaskAndIndex();
+      if (direction === 'prev' && index <= 0) return;
+      e.preventDefault();
+      cornerEl.setPointerCapture(e.pointerId);
+      const spreadRect = el.binderSpread.getBoundingClientRect();
+      dragTurnState = {
+        direction,
+        startX: e.clientX,
+        halfWidth: Math.max(160, spreadRect.width * 0.48),
+        progress: 0
+      };
+      document.body.classList.add('is-dragging-page');
+      el.dragFlipSheet.className = `drag-flip-sheet ${direction === 'next' ? 'from-right' : 'from-left'}`;
+      el.dragFlipSheet.style.transition = 'none';
+      el.dragFlipSheet.style.transform = 'rotateY(0deg)';
+      playSfx('corner-rustle');
+    });
+
+    cornerEl.addEventListener('pointermove', (e) => {
+      if (!dragTurnState || dragTurnState.direction !== direction) return;
+      const dx = direction === 'next'
+        ? Math.max(0, dragTurnState.startX - e.clientX)
+        : Math.max(0, e.clientX - dragTurnState.startX);
+      const progress = Math.min(1, dx / dragTurnState.halfWidth);
+      dragTurnState.progress = progress;
+      const deg = direction === 'next' ? -progress * 155 : progress * 155;
+      el.dragFlipSheet.style.transform = `perspective(1800px) rotateY(${deg}deg)`;
+    });
+
+    const endCornerDrag = () => {
+      if (!dragTurnState || dragTurnState.direction !== direction) return;
+      const progress = dragTurnState.progress;
+      dragTurnState = null;
+      document.body.classList.remove('is-dragging-page');
+      el.dragFlipSheet.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
+      if (progress >= 0.35) {
+        const endDeg = direction === 'next' ? -175 : 175;
+        el.dragFlipSheet.style.transform = `perspective(1800px) rotateY(${endDeg}deg)`;
+        setTimeout(() => {
+          el.dragFlipSheet.className = 'drag-flip-sheet hidden';
+          el.dragFlipSheet.style.transform = '';
+          if (direction === 'next') {
+            flipNextOrCreateBlankPage();
+          } else {
+            const { index } = getCurrentTaskAndIndex();
+            if (index > 0) flipToIndex(index - 1, 'prev');
+          }
+        }, 120);
+      } else {
+        el.dragFlipSheet.style.transform = 'perspective(1800px) rotateY(0deg)';
+        setTimeout(() => {
+          el.dragFlipSheet.className = 'drag-flip-sheet hidden';
+          el.dragFlipSheet.style.transform = '';
+        }, 240);
+      }
+    };
+    cornerEl.addEventListener('pointerup', endCornerDrag);
+    cornerEl.addEventListener('pointercancel', endCornerDrag);
+  }
+  setupCornerDrag(el.pageCornerNext, 'next');
+  setupCornerDrag(el.pageCornerPrev, 'prev');
+
+  // Wrap Up Today Ritual in Wall Calendar
+  if (el.wrapUpTodayBtn) {
+    el.wrapUpTodayBtn.addEventListener('click', () => {
+      const todayISO = toLocalISODate();
+      if (!Array.isArray(state.sealedDates)) state.sealedDates = [];
+      if (!state.sealedDates.includes(todayISO)) {
+        state.sealedDates.push(todayISO);
+      }
+      const todayTasks = getTasksForDate(todayISO);
+      const doneCount = todayTasks.filter((t) => t.completed).length;
+      const journalCount = todayTasks.filter((t) => t.journal.trim().length > 0).length;
+      const openDueToday = state.tasks.filter((t) => !t.completed && t.dueDate === todayISO);
+
+      playSfx('bell');
+      saveState();
+      renderCalendarSpread();
+
+      if (el.wrapUpBanner && el.wrapUpSummaryText) {
+        el.wrapUpSummaryText.textContent = `Day sealed ✓ — ${doneCount} completed, ${journalCount} journaled today.`;
+        el.wrapUpBanner.classList.remove('hidden');
+        if (el.carryTomorrowBtn) {
+          el.carryTomorrowBtn.classList.toggle('hidden', openDueToday.length === 0);
+        }
+      }
+      showToast('Today stamped & wrapped up.');
+    });
+  }
+
+  if (el.carryTomorrowBtn) {
+    el.carryTomorrowBtn.addEventListener('click', () => {
+      const todayISO = toLocalISODate();
+      const tomorrowISO = addDaysISO(1);
+      let moved = 0;
+      state.tasks.forEach((t) => {
+        if (!t.completed && t.dueDate === todayISO) {
+          t.dueDate = tomorrowISO;
+          moved += 1;
+        }
+      });
+      if (moved > 0) {
+        playSfx('step-add');
+        saveState();
+        renderAll();
+        el.carryTomorrowBtn.classList.add('hidden');
+        showToast(`Carried ${moved} unfinished page${moved > 1 ? 's' : ''} to tomorrow.`);
+      }
+    });
+  }
+
+  // Ctrl/Cmd + K Command Palette
+  let paletteItems = [];
+  let paletteActiveIdx = 0;
+
+  function buildPaletteItems(query) {
+    const q = query.trim().toLowerCase();
+    const groups = [];
+    const actions = [
+      { group: 'Actions', label: 'New Blank Page', hint: 'Page', run: () => createNewTaskPage() },
+      { group: 'Actions', label: 'Open Wall Calendar', hint: 'View', run: () => setMode('calendar') },
+      { group: 'Actions', label: 'Go to Notebook Shelf', hint: 'View', run: () => setMode('shelf') },
+      { group: 'Actions', label: 'Pin / Unpin Current Page', hint: 'Ribbon', run: () => el.pinRibbonBtn?.click() },
+      { group: 'Actions', label: 'Print Page or Calendar', hint: 'Print', run: () => window.print() },
+      {
+        group: 'Actions',
+        label: `Switch Paper: ${state.theme.paper === 'evening' ? 'Classic Ruled' : 'Evening Ink (Dark)'}`,
+        hint: 'Paper',
+        run: () => {
+          state.theme.paper = state.theme.paper === 'evening' ? 'ruled' : 'evening';
+          persistThemeToActiveBook();
+          saveState();
+          renderAll();
+        }
+      }
+    ];
+    const books = getShelfBooks().map((b) => ({
+      group: 'Notebooks',
+      label: b.name,
+      hint: `${b.count} pages`,
+      run: () => openBookFromShelf(b.id)
+    }));
+    const pages = state.tasks.slice(0, 24).map((t) => ({
+      group: 'Pages',
+      label: `${t.pinned ? '📌 ' : ''}${t.title || 'Untitled page'}`,
+      hint: t.completed ? 'Done' : 'Active',
+      run: () => jumpToTaskPage(t.id)
+    }));
+
+    const all = [...actions, ...books, ...pages].filter(
+      (item) => !q || `${item.group} ${item.label}`.toLowerCase().includes(q)
+    );
+    paletteItems = all;
+    paletteActiveIdx = 0;
+    el.paletteResults.textContent = '';
+    if (all.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'palette-group-label';
+      empty.textContent = 'No matching commands or pages';
+      el.paletteResults.appendChild(empty);
+      return;
+    }
+    let lastGroup = '';
+    all.forEach((item, idx) => {
+      if (item.group !== lastGroup) {
+        lastGroup = item.group;
+        const grp = document.createElement('div');
+        grp.className = 'palette-group-label';
+        grp.textContent = lastGroup;
+        el.paletteResults.appendChild(grp);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `palette-item${idx === 0 ? ' active' : ''}`;
+      btn.setAttribute('role', 'option');
+      const left = document.createElement('span');
+      left.textContent = item.label;
+      const right = document.createElement('span');
+      right.className = 'palette-item-hint';
+      right.textContent = item.hint;
+      btn.append(left, right);
+      btn.addEventListener('click', () => {
+        el.commandPaletteDialog.close();
+        playSfx('ui-click');
+        item.run();
+      });
+      el.paletteResults.appendChild(btn);
+    });
+  }
+
+  function openCommandPalette() {
+    if (!el.commandPaletteDialog) return;
+    el.paletteSearchInput.value = '';
+    buildPaletteItems('');
+    playSfx('ui-click');
+    el.commandPaletteDialog.showModal();
+    setTimeout(() => el.paletteSearchInput.focus(), 30);
+  }
+
+  if (el.cmdPaletteBtn) el.cmdPaletteBtn.addEventListener('click', openCommandPalette);
+  if (el.closePaletteBtn) el.closePaletteBtn.addEventListener('click', () => el.commandPaletteDialog.close());
+  if (el.commandPaletteDialog) {
+    el.commandPaletteDialog.addEventListener('click', (e) => {
+      if (e.target === el.commandPaletteDialog) el.commandPaletteDialog.close();
+    });
+    el.paletteSearchInput.addEventListener('input', (e) => buildPaletteItems(e.target.value));
+    el.paletteSearchInput.addEventListener('keydown', (e) => {
+      const rendered = el.paletteResults.querySelectorAll('.palette-item');
+      if (!rendered.length) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        paletteActiveIdx = (paletteActiveIdx + 1) % rendered.length;
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        paletteActiveIdx = (paletteActiveIdx - 1 + rendered.length) % rendered.length;
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const chosen = paletteItems[paletteActiveIdx];
+        el.commandPaletteDialog.close();
+        if (chosen) {
+          playSfx('ui-click');
+          chosen.run();
+        }
+        return;
+      }
+      rendered.forEach((node, i) => node.classList.toggle('active', i === paletteActiveIdx));
+      rendered[paletteActiveIdx]?.scrollIntoView({ block: 'nearest' });
+    });
+  }
 
   // Page Flipping & Touch Swipe Gestures
   el.prevPageBtn.addEventListener('click', () => {
@@ -2772,6 +3340,11 @@
 
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openCommandPalette();
+      return;
+    }
     if (e.key === 'Escape') {
       closeAllTopPopovers();
       el.stickerPicker.classList.add('hidden');

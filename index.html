@@ -253,6 +253,10 @@
           </div>
         </div>
 
+        <button type="button" class="minimal-icon-btn" id="cmdPaletteBtn" title="Command Palette (Ctrl/Cmd + K)" aria-label="Command Palette">
+          <span class="kbd-pill">⌘K</span>
+        </button>
+
         <button type="button" class="minimal-icon-btn" id="themeBtn" title="Customize theme" aria-label="Customize theme">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
@@ -275,6 +279,7 @@
               <span class="menu-status"><span class="sync-dot" id="syncDot" aria-hidden="true"></span> <span id="syncPillLabel">Local</span></span>
             </button>
             <div class="popover-divider"></div>
+            <button type="button" class="popover-menu-item" id="printSpreadBtn">Print Page / Calendar</button>
             <button type="button" class="popover-menu-item" id="exportBtn">Export JSON</button>
             <button type="button" class="popover-menu-item" id="importBtn">Import JSON</button>
             <input type="file" id="importFileInput" accept="application/json" hidden>
@@ -492,6 +497,7 @@
               <button type="button" class="page-turn-btn page-turn-prev" id="prevPageBtn" aria-label="Flip to previous task page">
                 <span aria-hidden="true">←</span> Prev Page
               </button>
+              <button type="button" class="page-corner-drag page-corner-prev" id="pageCornerPrev" title="Drag corner to turn to previous page" aria-hidden="true"></button>
             </section>
 
             <!-- CENTER SPINE WITH METALLIC RINGS -->
@@ -502,12 +508,28 @@
               <div class="binder-ring"></div>
             </div>
 
+            <!-- Interactive Corner-Drag Flip Sheet -->
+            <div class="drag-flip-sheet hidden" id="dragFlipSheet" aria-hidden="true"></div>
+
             <!-- RIGHT PAGE: Prompt Card + Photo/Sticker Attachment + Ruled Journal -->
             <section class="notebook-page page-right" aria-label="Journal page">
+              <button type="button" class="bookmark-ribbon-btn" id="pinRibbonBtn" aria-pressed="false" title="Pin this page with bookmark ribbon" aria-label="Pin this page">
+                <span class="ribbon-notch" aria-hidden="true"></span>
+              </button>
+
               <div class="prompt-card">
                 <div class="prompt-card-top">
                   <span class="prompt-tag" id="promptTitle">Daily Focus</span>
-                  <span class="prompt-time" id="journalTimeStamp">Not saved yet</span>
+                  <div class="prompt-meta-right">
+                    <div class="focus-pill" id="focusTimerWrap">
+                      <button type="button" class="focus-play-btn" id="focusTimerBtn" title="Start/Pause quiet focus timer" aria-label="Start focus timer">
+                        <span class="focus-dot" aria-hidden="true"></span>
+                        <span id="focusTimerLabel">25:00</span>
+                      </button>
+                      <button type="button" class="focus-mode-btn" id="focusModeBtn" title="Switch 25m / 20m session" aria-label="Switch session length">25m</button>
+                    </div>
+                    <span class="prompt-time" id="journalTimeStamp">Not saved yet</span>
+                  </div>
                 </div>
                 <p class="prompt-quote" id="promptText">
                   Focus on one meaningful step at a time—clarity grows as you write it down.
@@ -540,6 +562,7 @@
                     <button type="button" class="btn-chip-sm" id="uploadPhotoBtn" title="Upload or paste an image (Ctrl+V)">+ Photo</button>
                     <input type="file" id="photoFileInput" accept="image/*" hidden>
                     <button type="button" class="btn-chip-sm" id="toggleStickerPickerBtn" title="Add a stamp sticker">+ Sticker</button>
+                    <button type="button" class="btn-chip-sm" id="toggleSketchBtn" aria-pressed="false" title="Toggle margin sketch pad">✎ Sketch</button>
                     <span class="page-sticker-badge hidden" id="pageStickerBadge">
                       <span id="pageStickerIcon"></span>
                       <button type="button" class="sticker-clear-btn" id="clearStickerBtn" aria-label="Remove sticker">&times;</button>
@@ -568,8 +591,9 @@
 
                 <!-- Polaroid Attachment -->
                 <figure class="polaroid-card hidden" id="polaroidCard">
+                  <span class="washi-tape" aria-hidden="true"></span>
                   <button type="button" class="polaroid-remove-btn" id="removePhotoBtn" aria-label="Remove photo">&times;</button>
-                  <img id="polaroidImg" class="polaroid-img" alt="Attached page snapshot">
+                  <img id="polaroidImg" class="polaroid-img" alt="Attached page snapshot" title="Click to view full snapshot">
                   <input
                     type="text"
                     id="polaroidCaptionInput"
@@ -588,6 +612,14 @@
                   placeholder="Write how this task went, blockers, or any thoughts on your mind today… (Paste an image anytime with Ctrl+V)"
                   aria-label="Journal entry for this task page"
                 ></textarea>
+
+                <div class="margin-sketch-wrap hidden" id="marginSketchWrap">
+                  <div class="sketch-bar">
+                    <span class="section-caption">Margin Ink Pad</span>
+                    <button type="button" class="btn-link-muted" id="clearSketchBtn">Clear Sketch</button>
+                  </div>
+                  <canvas id="marginSketchCanvas" class="margin-sketch-canvas" height="120" aria-label="Freehand margin sketch pad"></canvas>
+                </div>
               </div>
 
               <div class="right-footer-row">
@@ -609,6 +641,7 @@
                   Next Page <span aria-hidden="true">→</span>
                 </button>
               </div>
+              <button type="button" class="page-corner-drag page-corner-next" id="pageCornerNext" title="Drag corner to flip to next page" aria-hidden="true"></button>
             </section>
           </div>
         </div>
@@ -650,7 +683,15 @@
                   <div class="section-caption">Notebook Review</div>
                   <h2 class="cal-title">Activity &amp; Summary</h2>
                 </div>
-                <button type="button" class="btn-ink btn-sm" id="copyWeeklyDigestBtn">Copy Digest</button>
+                <div class="review-header-actions">
+                  <button type="button" class="btn-ghost-sm" id="wrapUpTodayBtn">Wrap Up Today</button>
+                  <button type="button" class="btn-ink btn-sm" id="copyWeeklyDigestBtn">Copy Digest</button>
+                </div>
+              </div>
+
+              <div class="wrapup-banner hidden" id="wrapUpBanner">
+                <div class="wrapup-text" id="wrapUpSummaryText"></div>
+                <button type="button" class="btn-link-muted hidden" id="carryTomorrowBtn">Carry unfinished to tomorrow →</button>
               </div>
 
               <div class="review-stats-row" id="reviewStatsRow">
@@ -859,6 +900,32 @@
           </div>
         </div>
       </details>
+    </div>
+  </dialog>
+
+  <!-- Polaroid Lightbox Dialog -->
+  <dialog class="ink-dialog lightbox-dialog" id="polaroidLightbox" aria-labelledby="lightboxCaption">
+    <div class="lightbox-frame">
+      <button type="button" class="lightbox-close-btn" id="closeLightboxBtn" aria-label="Close photo preview">&times;</button>
+      <img id="lightboxImg" class="lightbox-img" alt="Full size page snapshot">
+      <div class="lightbox-meta">
+        <div class="lightbox-caption" id="lightboxCaption">Snapshot</div>
+        <div class="lightbox-date" id="lightboxDate"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Ctrl/Cmd + K Command Palette -->
+  <dialog class="ink-dialog palette-dialog" id="commandPaletteDialog" aria-label="Command Palette">
+    <div class="palette-box">
+      <div class="palette-input-row">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="text" id="paletteSearchInput" class="palette-input" placeholder="Jump to a page, book, theme, or action…" autocomplete="off">
+        <button type="button" class="btn-ghost-sm" id="closePaletteBtn">Esc</button>
+      </div>
+      <div class="palette-results" id="paletteResults" role="listbox" aria-label="Command palette results"></div>
     </div>
   </dialog>
 
