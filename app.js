@@ -263,23 +263,23 @@
   }
 
   const COVER_PALETTES = {
-    crimson: { outer: '#f8f6f2', inner: '#eae6de', border: 'rgba(24, 22, 22, 0.16)', accent: '#e12637', dark: false },
-    sky: { outer: '#b8ddfb', inner: '#9bc8f0', border: 'rgba(114, 166, 214, 0.5)', accent: '#2f7ec7', dark: false },
+    crimson: { outer: '#f8f6f2', inner: '#eae6de', border: 'rgba(24, 22, 22, 0.16)', accent: '#c41828', dark: false },
+    sky: { outer: '#b8ddfb', inner: '#9bc8f0', border: 'rgba(114, 166, 214, 0.5)', accent: '#1b62a8', dark: false },
     sage: { outer: '#c5dec9', inner: '#9ec4a6', border: 'rgba(96, 146, 108, 0.45)', accent: '#3b6e52', dark: false },
     leather: { outer: '#d7b28a', inner: '#b88b5e', border: 'rgba(130, 88, 49, 0.45)', accent: '#a85432', dark: false },
-    rose: { outer: '#f2ccd4', inner: '#dfa6b2', border: 'rgba(182, 108, 124, 0.45)', accent: '#c74b68', dark: false },
-    charcoal: { outer: '#4b525d', inner: '#333942', border: 'rgba(30, 35, 42, 0.7)', accent: '#d92334', dark: true },
+    rose: { outer: '#f2ccd4', inner: '#dfa6b2', border: 'rgba(182, 108, 124, 0.45)', accent: '#b03854', dark: false },
+    charcoal: { outer: '#4b525d', inner: '#333942', border: 'rgba(30, 35, 42, 0.7)', accent: '#c41b2c', dark: true },
     linen: { outer: '#f7f3ee', inner: '#dfd6cb', border: 'rgba(107, 98, 91, 0.35)', accent: '#6b625b', dark: false },
-    archivist: { outer: '#5c6356', inner: '#454b41', border: 'rgba(196, 164, 124, 0.45)', accent: '#9a7446', dark: true },
-    sandstone: { outer: '#d3b89e', inner: '#b89a7e', border: 'rgba(138, 110, 87, 0.45)', accent: '#8a6e57', dark: false },
-    driedrose: { outer: '#cfaaa2', inner: '#b08980', border: 'rgba(235, 215, 210, 0.4)', accent: '#9e5f58', dark: false },
-    botanical: { outer: '#d8dcd6', inner: '#bcc3b8', border: 'rgba(96, 108, 56, 0.45)', accent: '#606c38', dark: false },
-    poet: { outer: '#a3b8d1', inner: '#849cb9', border: 'rgba(74, 59, 50, 0.35)', accent: '#4c6b8f', dark: false },
-    cobalt: { outer: '#2c4c77', inner: '#1a3150', border: 'rgba(255, 255, 255, 0.22)', accent: '#e63946', dark: true },
-    matcha: { outer: '#cfe1b9', inner: '#afc994', border: 'rgba(113, 131, 85, 0.42)', accent: '#5e7442', dark: false },
-    terracotta: { outer: '#e07a5f', inner: '#c45f45', border: 'rgba(244, 241, 222, 0.35)', accent: '#d45d3f', dark: false },
+    archivist: { outer: '#5c6356', inner: '#454b41', border: 'rgba(196, 164, 124, 0.45)', accent: '#755630', dark: true },
+    sandstone: { outer: '#d3b89e', inner: '#b89a7e', border: 'rgba(138, 110, 87, 0.45)', accent: '#7d614b', dark: false },
+    driedrose: { outer: '#cfaaa2', inner: '#b08980', border: 'rgba(235, 215, 210, 0.4)', accent: '#964e47', dark: false },
+    botanical: { outer: '#d8dcd6', inner: '#bcc3b8', border: 'rgba(96, 108, 56, 0.45)', accent: '#586431', dark: false },
+    poet: { outer: '#a3b8d1', inner: '#849cb9', border: 'rgba(74, 59, 50, 0.35)', accent: '#466487', dark: false },
+    cobalt: { outer: '#2c4c77', inner: '#1a3150', border: 'rgba(255, 255, 255, 0.22)', accent: '#c52230', dark: true },
+    matcha: { outer: '#cfe1b9', inner: '#afc994', border: 'rgba(113, 131, 85, 0.42)', accent: '#566b3c', dark: false },
+    terracotta: { outer: '#e07a5f', inner: '#c45f45', border: 'rgba(244, 241, 222, 0.35)', accent: '#b54428', dark: false },
     lavender: { outer: '#d8ccf0', inner: '#bfaee0', border: 'rgba(94, 75, 139, 0.35)', accent: '#5e4b8b', dark: false },
-    espresso: { outer: '#463026', inner: '#2e1e17', border: 'rgba(212, 175, 55, 0.42)', accent: '#b38922', dark: true },
+    espresso: { outer: '#463026', inner: '#2e1e17', border: 'rgba(212, 175, 55, 0.42)', accent: '#85630f', dark: true },
     nordic: { outer: '#eef3f7', inner: '#cfdbe4', border: 'rgba(43, 76, 101, 0.25)', accent: '#2b4c65', dark: false }
   };
 

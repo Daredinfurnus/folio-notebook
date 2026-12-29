@@ -1,5 +1,5 @@
 :root {
-  --desk-bg: #eb2939;
+  --desk-bg: #cf1b2c;
   --bar-bg: rgba(255, 255, 255, 0.96);
   --binder-outer: #f8f6f2;
   --binder-inner: #eae6de;
@@ -9,7 +9,7 @@
   --paper-edge: #ebe6dc;
   --ink: #1a1818;
   --ink-soft: #564f4c;
-  --ink-muted: #867e79;
+  --ink-muted: #5d5752;
   --rule-line: rgba(130, 120, 115, 0.16);
   --dot-color: rgba(130, 120, 115, 0.28);
   --border: #e3ddd3;
@@ -17,13 +17,14 @@
   --prompt-bg: linear-gradient(135deg, #fbfaf8 0%, #fdf1f2 100%);
   --card-surface: #ffffff;
 
-  --accent-terracotta: #d92334;
+  --accent-terracotta: #b82532;
   --accent-forest: #3b6e52;
-  --accent-cobalt: #c41d2e;
-  --accent-ochre: #b07521;
-  --accent: #e12637;
-  --accent-soft: rgba(225, 38, 55, 0.12);
-  --accent-ring: rgba(225, 38, 55, 0.42);
+  --accent-cobalt: #b31929;
+  --accent-ochre: #8a5b14;
+  --accent: #c41828;
+  --accent-ink: var(--accent);
+  --accent-soft: rgba(196, 24, 40, 0.12);
+  --accent-ring: rgba(196, 24, 40, 0.42);
 
   --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -34,17 +35,17 @@
 
 /* Cover Themes */
 body[data-cover='crimson'] {
-  --desk-bg: #eb2939;
+  --desk-bg: #cf1b2c;
   --binder-outer: #f8f6f2;
   --binder-inner: #eae6de;
   --binder-border: rgba(24, 22, 22, 0.16);
   --binder-stitch: rgba(225, 38, 55, 0.28);
   --prompt-bg: linear-gradient(135deg, #fbfaf8 0%, #fdf1f2 100%);
-  --accent: #e12637;
-  --accent-soft: rgba(225, 38, 55, 0.12);
-  --accent-ring: rgba(225, 38, 55, 0.42);
-  --accent-terracotta: #d92334;
-  --accent-cobalt: #c41d2e;
+  --accent: #c41828;
+  --accent-soft: rgba(196, 24, 40, 0.12);
+  --accent-ring: rgba(196, 24, 40, 0.42);
+  --accent-terracotta: #b82532;
+  --accent-cobalt: #b31929;
 }
 
 body[data-cover='sky'] {
@@ -54,10 +55,10 @@ body[data-cover='sky'] {
   --binder-border: rgba(114, 166, 214, 0.5);
   --binder-stitch: rgba(255, 255, 255, 0.55);
   --prompt-bg: linear-gradient(135deg, #f5f2ea 0%, #eef4fa 100%);
-  --accent: #2f7ec7;
-  --accent-soft: rgba(47, 126, 199, 0.14);
-  --accent-ring: rgba(47, 126, 199, 0.42);
-  --accent-cobalt: #355c7d;
+  --accent: #1b62a8;
+  --accent-soft: rgba(27, 98, 168, 0.14);
+  --accent-ring: rgba(27, 98, 168, 0.42);
+  --accent-cobalt: #2b4c6b;
 }
 
 body[data-cover='sage'] {
@@ -85,9 +86,9 @@ body[data-cover='rose'] {
   --binder-outer: #f2ccd4;
   --binder-inner: #dfa6b2;
   --binder-border: rgba(182, 108, 124, 0.45);
-  --accent: #c74b68;
-  --accent-soft: rgba(199, 75, 104, 0.13);
-  --accent-ring: rgba(199, 75, 104, 0.4);
+  --accent: #b03854;
+  --accent-soft: rgba(176, 56, 84, 0.13);
+  --accent-ring: rgba(176, 56, 84, 0.4);
 }
 
 body[data-cover='charcoal'] {
@@ -96,9 +97,9 @@ body[data-cover='charcoal'] {
   --binder-inner: #333942;
   --binder-border: rgba(30, 35, 42, 0.7);
   --binder-stitch: rgba(255, 255, 255, 0.25);
-  --accent: #d92334;
-  --accent-soft: rgba(217, 35, 52, 0.12);
-  --accent-ring: rgba(217, 35, 52, 0.4);
+  --accent: #c41b2c;
+  --accent-soft: rgba(196, 27, 44, 0.12);
+  --accent-ring: rgba(196, 27, 44, 0.4);
 }
 
 body[data-cover='linen'] {
@@ -121,10 +122,10 @@ body[data-cover='archivist'] {
   --binder-border: rgba(196, 164, 124, 0.45);
   --binder-stitch: rgba(196, 164, 124, 0.42);
   --prompt-bg: linear-gradient(135deg, #f4f2ec 0%, #ece7db 100%);
-  --accent: #9a7446;
-  --accent-soft: rgba(154, 116, 70, 0.14);
-  --accent-ring: rgba(154, 116, 70, 0.42);
-  --accent-cobalt: #52594d;
+  --accent: #755630;
+  --accent-soft: rgba(117, 86, 48, 0.14);
+  --accent-ring: rgba(117, 86, 48, 0.42);
+  --accent-cobalt: #454b41;
 }
 
 body[data-cover='sandstone'] {
@@ -134,10 +135,10 @@ body[data-cover='sandstone'] {
   --binder-border: rgba(138, 110, 87, 0.45);
   --binder-stitch: rgba(255, 246, 235, 0.55);
   --prompt-bg: linear-gradient(135deg, #fff6eb 0%, #f4e6d6 100%);
-  --accent: #8a6e57;
-  --accent-soft: rgba(138, 110, 87, 0.14);
-  --accent-ring: rgba(138, 110, 87, 0.42);
-  --accent-terracotta: #a6573a;
+  --accent: #7d614b;
+  --accent-soft: rgba(125, 97, 75, 0.14);
+  --accent-ring: rgba(125, 97, 75, 0.42);
+  --accent-terracotta: #9d4e32;
 }
 
 body[data-cover='driedrose'] {
@@ -147,10 +148,10 @@ body[data-cover='driedrose'] {
   --binder-border: rgba(235, 215, 210, 0.4);
   --binder-stitch: rgba(250, 247, 245, 0.45);
   --prompt-bg: linear-gradient(135deg, #faf7f5 0%, #f3e4e0 100%);
-  --accent: #9e5f58;
-  --accent-soft: rgba(158, 95, 88, 0.14);
-  --accent-ring: rgba(158, 95, 88, 0.42);
-  --accent-terracotta: #9e4b45;
+  --accent: #964e47;
+  --accent-soft: rgba(150, 78, 71, 0.14);
+  --accent-ring: rgba(150, 78, 71, 0.42);
+  --accent-terracotta: #964640;
 }
 
 body[data-cover='botanical'] {
@@ -160,10 +161,10 @@ body[data-cover='botanical'] {
   --binder-border: rgba(96, 108, 56, 0.45);
   --binder-stitch: rgba(96, 108, 56, 0.35);
   --prompt-bg: linear-gradient(135deg, #faf6f0 0%, #edf0e8 100%);
-  --accent: #606c38;
-  --accent-soft: rgba(96, 108, 56, 0.14);
-  --accent-ring: rgba(96, 108, 56, 0.42);
-  --accent-terracotta: #bc6c25;
+  --accent: #586431;
+  --accent-soft: rgba(88, 100, 49, 0.14);
+  --accent-ring: rgba(88, 100, 49, 0.42);
+  --accent-terracotta: #9e5619;
 }
 
 body[data-cover='poet'] {
@@ -173,10 +174,10 @@ body[data-cover='poet'] {
   --binder-border: rgba(74, 59, 50, 0.35);
   --binder-stitch: rgba(242, 238, 233, 0.55);
   --prompt-bg: linear-gradient(135deg, #f6f3ee 0%, #e9eff6 100%);
-  --accent: #4c6b8f;
-  --accent-soft: rgba(76, 107, 143, 0.14);
-  --accent-ring: rgba(76, 107, 143, 0.42);
-  --accent-cobalt: #4c6b8f;
+  --accent: #466487;
+  --accent-soft: rgba(70, 100, 135, 0.14);
+  --accent-ring: rgba(70, 100, 135, 0.42);
+  --accent-cobalt: #466487;
 }
 
 body[data-cover='cobalt'] {
@@ -186,9 +187,9 @@ body[data-cover='cobalt'] {
   --binder-border: rgba(255, 255, 255, 0.22);
   --binder-stitch: rgba(230, 57, 70, 0.45);
   --prompt-bg: linear-gradient(135deg, #f4f7fb 0%, #e8eff8 100%);
-  --accent: #e63946;
-  --accent-soft: rgba(230, 57, 70, 0.14);
-  --accent-ring: rgba(230, 57, 70, 0.42);
+  --accent: #c52230;
+  --accent-soft: rgba(197, 34, 48, 0.14);
+  --accent-ring: rgba(197, 34, 48, 0.42);
 }
 
 body[data-cover='matcha'] {
@@ -198,9 +199,9 @@ body[data-cover='matcha'] {
   --binder-border: rgba(113, 131, 85, 0.42);
   --binder-stitch: rgba(255, 255, 255, 0.65);
   --prompt-bg: linear-gradient(135deg, #fafcf6 0%, #eef4e4 100%);
-  --accent: #5e7442;
-  --accent-soft: rgba(94, 116, 66, 0.14);
-  --accent-ring: rgba(94, 116, 66, 0.42);
+  --accent: #566b3c;
+  --accent-soft: rgba(86, 107, 60, 0.14);
+  --accent-ring: rgba(86, 107, 60, 0.42);
 }
 
 body[data-cover='terracotta'] {
@@ -210,9 +211,9 @@ body[data-cover='terracotta'] {
   --binder-border: rgba(244, 241, 222, 0.35);
   --binder-stitch: rgba(244, 241, 222, 0.52);
   --prompt-bg: linear-gradient(135deg, #fcf9f2 0%, #faeae4 100%);
-  --accent: #d45d3f;
-  --accent-soft: rgba(212, 93, 63, 0.14);
-  --accent-ring: rgba(212, 93, 63, 0.42);
+  --accent: #b54428;
+  --accent-soft: rgba(181, 68, 40, 0.14);
+  --accent-ring: rgba(181, 68, 40, 0.42);
 }
 
 body[data-cover='lavender'] {
@@ -234,9 +235,9 @@ body[data-cover='espresso'] {
   --binder-border: rgba(212, 175, 55, 0.42);
   --binder-stitch: rgba(212, 175, 55, 0.5);
   --prompt-bg: linear-gradient(135deg, #fbf8f1 0%, #f4ebd8 100%);
-  --accent: #b38922;
-  --accent-soft: rgba(179, 137, 34, 0.15);
-  --accent-ring: rgba(179, 137, 34, 0.45);
+  --accent: #85630f;
+  --accent-soft: rgba(133, 99, 15, 0.15);
+  --accent-ring: rgba(133, 99, 15, 0.45);
 }
 
 body[data-cover='nordic'] {
@@ -310,8 +311,8 @@ body[data-paper='parchment'] {
   --paper: #f7efe2;
   --paper-edge: #e5d6c0;
   --ink: #2b2018;
-  --ink-soft: #645141;
-  --ink-muted: #937d6b;
+  --ink-soft: #5c493a;
+  --ink-muted: #5e4c3d;
   --rule-line: rgba(138, 110, 87, 0.19);
   --border: #dfcfb9;
   --border-strong: #c5b096;
@@ -325,8 +326,10 @@ body[data-paper='evening'] {
   --paper: #23211e;
   --paper-edge: #35312b;
   --ink: #eee7d8;
-  --ink-soft: #c5bcab;
-  --ink-muted: #938a7c;
+  --ink-soft: #d5ccbc;
+  --ink-muted: #b8af9f;
+  --accent-ink: color-mix(in srgb, var(--accent) 44%, #ffffff);
+  --accent-terracotta: #ef7d72;
   --rule-line: rgba(238, 231, 216, 0.12);
   --dot-color: rgba(238, 231, 216, 0.22);
   --border: #3d3830;
@@ -634,7 +637,8 @@ body[data-paper='evening'] {
   outline: none;
 }
 
-body[data-paper='evening'] .popover-select option {
+body[data-paper='evening'] .popover-select option,
+body[data-paper='evening'] .dialog-input option {
   background: #23211e;
   color: #eee7d8;
 }
@@ -1024,8 +1028,16 @@ body[data-cover='rose'] .shelf-header,
 body[data-cover='charcoal'] .shelf-header,
 body[data-cover='linen'] .shelf-header,
 body[data-cover='sandstone'] .shelf-header,
-body[data-cover='poet'] .shelf-header {
-  color: var(--ink);
+body[data-cover='poet'] .shelf-header,
+body[data-cover='matcha'] .shelf-header,
+body[data-cover='lavender'] .shelf-header,
+body[data-cover='nordic'] .shelf-header {
+  color: #1c1917;
+  text-shadow: none;
+}
+
+body[data-paper='evening'] .shelf-header {
+  color: #f8f5ef;
   text-shadow: none;
 }
 
@@ -1042,7 +1054,7 @@ body[data-cover='poet'] .shelf-header {
   margin: 2px 0 0;
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  opacity: 0.82;
+  opacity: 0.94;
 }
 
 .shelf-carousel-wrap {
@@ -1214,7 +1226,7 @@ body[data-cover='poet'] .shelf-header {
 .shelf-book-meta {
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  opacity: 0.78;
+  opacity: 0.94;
 }
 
 .shelf-nav-btn {
@@ -1982,7 +1994,7 @@ body[data-paper='evening'] .top-select option {
   font-size: 1rem;
   line-height: 1;
   padding: 2px 4px;
-  opacity: 0.45;
+  opacity: 0.85;
 }
 
 .substep-row:hover .substep-remove {
@@ -2663,7 +2675,7 @@ body[data-font='handwritten'] .wall-cal-month {
   font-family: var(--font-mono);
   font-size: 0.56rem;
   color: var(--ink-muted);
-  opacity: 0.55;
+  opacity: 0.92;
   text-align: left;
   user-select: none;
 }
@@ -2704,13 +2716,13 @@ body[data-font='mono'] .wall-day-btn {
 
 .wall-day-btn.outside {
   color: var(--ink-muted);
-  opacity: 0.28;
+  opacity: 0.72;
   font-weight: 500;
 }
 
 .wall-day-btn.today {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-  color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent-ink);
+  color: var(--accent-ink);
 }
 
 .wall-day-btn.selected {
@@ -3524,7 +3536,7 @@ body[data-paper='french'] .hero-page::before {
   font-size: 0.62rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 700;
   margin-bottom: 6px;
 }
@@ -3636,7 +3648,7 @@ body[data-cover='espresso'] .hero-book-face {
   font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  opacity: 0.65;
+  opacity: 0.9;
   margin-bottom: 6px;
 }
 
@@ -3671,7 +3683,7 @@ body[data-cover='espresso'] .hero-book-face {
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
   margin-bottom: 6px;
 }
