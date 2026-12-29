@@ -194,6 +194,7 @@
           <button type="button" class="mode-btn active" id="modeShelfBtn" data-mode="shelf">Shelf</button>
           <button type="button" class="mode-btn" id="modeNotebookBtn" data-mode="notebook">Pages</button>
           <button type="button" class="mode-btn" id="modeCalendarBtn" data-mode="calendar">Calendar</button>
+          <button type="button" class="mode-btn" id="modeTimetableBtn" data-mode="timetable">Timetable</button>
         </nav>
 
         <div class="popover-anchor">
@@ -718,6 +719,62 @@
             </aside>
           </div>
         </section>
+
+        <!-- MODE 3: Pinterest-Style Editorial Weekly Timetable (Theme-Matched) -->
+        <section class="timetable-stage hidden" id="timetableStage" aria-label="Weekly Timetable">
+          <div class="timetable-sheet" id="timetableSheet">
+            <div class="tt-toolbar">
+              <div class="tt-toolbar-left">
+                <button type="button" class="btn-chip-sm" id="ttWeekendToggle" aria-pressed="false">Mon–Fri</button>
+                <button type="button" class="btn-chip-sm" id="ttAiFillBtn" title="Auto-fill schedule from notebook topic">✨ AI Fill</button>
+              </div>
+              <div class="tt-toolbar-right">
+                <button type="button" class="btn-ink btn-sm" id="ttAddBlockBtn">+ Add Block</button>
+              </div>
+            </div>
+
+            <header class="tt-head">
+              <input
+                type="text"
+                id="ttTitleInput"
+                class="tt-title-input"
+                value="Weekly Schedule"
+                maxlength="44"
+                aria-label="Timetable heading"
+              >
+              <input
+                type="text"
+                id="ttSubtitleInput"
+                class="tt-subtitle-input"
+                value="MY NOTEBOOK · ROUTINE &amp; TIME BLOCKS"
+                maxlength="64"
+                aria-label="Timetable subtitle"
+              >
+            </header>
+
+            <div class="tt-scroll-wrap">
+              <div class="tt-board" id="ttBoard">
+                <div class="tt-header-row" id="ttHeaderRow">
+                  <span class="tt-pill tt-pill-time">Time</span>
+                </div>
+                <div class="tt-body">
+                  <div class="tt-time-axis" id="ttTimeAxis"></div>
+                  <div class="tt-grid-wrap">
+                    <div class="tt-grid" id="ttGrid"></div>
+                    <div class="tt-now-line hidden" id="ttNowLine" aria-hidden="true">
+                      <span class="tt-now-badge" id="ttNowBadge">13:45</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <footer class="tt-footer">
+              <div class="tt-legend-pill">Color Key</div>
+              <div class="tt-legend-row" id="ttLegendRow"></div>
+            </footer>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -927,6 +984,66 @@
       </div>
       <div class="palette-results" id="paletteResults" role="listbox" aria-label="Command palette results"></div>
     </div>
+  </dialog>
+
+  <!-- Timetable Block Editor Dialog -->
+  <dialog class="ink-dialog" id="ttBlockDialog" aria-labelledby="ttBlockDialogTitle">
+    <form method="dialog" class="dialog-form" id="ttBlockForm">
+      <h3 id="ttBlockDialogTitle" class="dialog-title">Schedule Block</h3>
+      <label class="dialog-label">
+        <span>Title (e.g., Deep Study, Lunch Break, Gym)</span>
+        <input type="text" id="ttBlockTitleInput" class="dialog-input" placeholder="e.g., Deep Study Block" maxlength="42" required>
+      </label>
+      <label class="dialog-label">
+        <span>Subtitle / Room / Note (Optional)</span>
+        <input type="text" id="ttBlockSubInput" class="dialog-input" placeholder="e.g., Study Desk · Ch. 4" maxlength="48">
+      </label>
+
+      <div class="onboard-select-row">
+        <label class="dialog-label">
+          <span>Start Time</span>
+          <select id="ttStartSelect" class="dialog-input"></select>
+        </label>
+        <label class="dialog-label">
+          <span>End Time</span>
+          <select id="ttEndSelect" class="dialog-input"></select>
+        </label>
+      </div>
+
+      <div class="theme-group">
+        <div class="tt-day-picker-head">
+          <div class="section-caption">Days (Adjacent days span smoothly)</div>
+          <button type="button" class="btn-link-muted" id="ttWeekdaysPresetBtn">Mon–Fri Band</button>
+        </div>
+        <div class="tt-day-chips" id="ttDayChips">
+          <button type="button" class="tt-day-chip" data-day="0">Mon</button>
+          <button type="button" class="tt-day-chip" data-day="1">Tue</button>
+          <button type="button" class="tt-day-chip" data-day="2">Wed</button>
+          <button type="button" class="tt-day-chip" data-day="3">Thu</button>
+          <button type="button" class="tt-day-chip" data-day="4">Fri</button>
+          <button type="button" class="tt-day-chip" data-day="5">Sat</button>
+          <button type="button" class="tt-day-chip" data-day="6">Sun</button>
+        </div>
+      </div>
+
+      <div class="theme-group">
+        <div class="section-caption">Card Tone</div>
+        <div class="tt-tone-chips" id="ttToneChips">
+          <button type="button" class="tt-tone-chip" data-tone="sand">Warm Sand</button>
+          <button type="button" class="tt-tone-chip" data-tone="sage">Soft Sage</button>
+          <button type="button" class="tt-tone-chip" data-tone="accent">Theme Accent</button>
+          <button type="button" class="tt-tone-chip" data-tone="slate">Deep Slate</button>
+          <button type="button" class="tt-tone-chip" data-tone="cream">Paper Cream</button>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn-ghost-sm danger hidden" id="ttDeleteBlockBtn">Delete</button>
+        <div style="flex:1"></div>
+        <button type="button" class="btn-ghost-sm" id="ttCancelBlockBtn">Cancel</button>
+        <button type="submit" class="btn-ink btn-sm">Save Block</button>
+      </div>
+    </form>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

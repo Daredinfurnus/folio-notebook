@@ -467,6 +467,7 @@
         },
         primaryBookTheme: parsed.primaryBookTheme || null,
         sealedDates: Array.isArray(parsed.sealedDates) ? parsed.sealedDates : [],
+        timetables: parsed.timetables && typeof parsed.timetables === 'object' ? parsed.timetables : {},
         lists: parsed.lists,
         tasks
       };
@@ -558,6 +559,7 @@
     modeShelfBtn: document.getElementById('modeShelfBtn'),
     modeNotebookBtn: document.getElementById('modeNotebookBtn'),
     modeCalendarBtn: document.getElementById('modeCalendarBtn'),
+    modeTimetableBtn: document.getElementById('modeTimetableBtn'),
     openRailBtn: document.getElementById('openRailBtn'),
     railBackdrop: document.getElementById('railBackdrop'),
     pageRail: document.getElementById('pageRail'),
@@ -723,6 +725,34 @@
     paletteSearchInput: document.getElementById('paletteSearchInput'),
     closePaletteBtn: document.getElementById('closePaletteBtn'),
     paletteResults: document.getElementById('paletteResults'),
+
+    // Timetable elements
+    timetableStage: document.getElementById('timetableStage'),
+    timetableSheet: document.getElementById('timetableSheet'),
+    ttWeekendToggle: document.getElementById('ttWeekendToggle'),
+    ttAiFillBtn: document.getElementById('ttAiFillBtn'),
+    ttAddBlockBtn: document.getElementById('ttAddBlockBtn'),
+    ttTitleInput: document.getElementById('ttTitleInput'),
+    ttSubtitleInput: document.getElementById('ttSubtitleInput'),
+    ttBoard: document.getElementById('ttBoard'),
+    ttHeaderRow: document.getElementById('ttHeaderRow'),
+    ttTimeAxis: document.getElementById('ttTimeAxis'),
+    ttGrid: document.getElementById('ttGrid'),
+    ttNowLine: document.getElementById('ttNowLine'),
+    ttNowBadge: document.getElementById('ttNowBadge'),
+    ttLegendRow: document.getElementById('ttLegendRow'),
+    ttBlockDialog: document.getElementById('ttBlockDialog'),
+    ttBlockDialogTitle: document.getElementById('ttBlockDialogTitle'),
+    ttBlockForm: document.getElementById('ttBlockForm'),
+    ttBlockTitleInput: document.getElementById('ttBlockTitleInput'),
+    ttBlockSubInput: document.getElementById('ttBlockSubInput'),
+    ttStartSelect: document.getElementById('ttStartSelect'),
+    ttEndSelect: document.getElementById('ttEndSelect'),
+    ttWeekdaysPresetBtn: document.getElementById('ttWeekdaysPresetBtn'),
+    ttDayChips: document.getElementById('ttDayChips'),
+    ttToneChips: document.getElementById('ttToneChips'),
+    ttDeleteBlockBtn: document.getElementById('ttDeleteBlockBtn'),
+    ttCancelBlockBtn: document.getElementById('ttCancelBlockBtn'),
 
     // Dialogs
     renameListDialog: document.getElementById('renameListDialog'),
@@ -2002,12 +2032,14 @@
     el.modeShelfBtn.classList.toggle('active', m === 'shelf');
     el.modeNotebookBtn.classList.toggle('active', m === 'notebook');
     el.modeCalendarBtn.classList.toggle('active', m === 'calendar');
+    if (el.modeTimetableBtn) el.modeTimetableBtn.classList.toggle('active', m === 'timetable');
 
     el.shelfStage.classList.toggle('hidden', m !== 'shelf');
     el.binderCover.classList.toggle('hidden', m !== 'notebook');
     el.pageRail.classList.toggle('hidden', m !== 'notebook');
     el.binderSpread.classList.toggle('hidden', m !== 'notebook');
     el.calendarSpread.classList.toggle('hidden', m !== 'calendar');
+    if (el.timetableStage) el.timetableStage.classList.toggle('hidden', m !== 'timetable');
   }
 
   function setMode(mode) {
@@ -2031,6 +2063,10 @@
       void el.calendarSpread.offsetWidth;
       el.calendarSpread.classList.add('entering-rtl');
       renderCalendarSpread();
+    } else if (mode === 'timetable') {
+      playPageFlipSound('next');
+      el.calendarSpread.classList.remove('entering-rtl');
+      renderTimetable();
     } else {
       playSfx('ui-click');
       el.calendarSpread.classList.remove('entering-rtl');
@@ -2058,6 +2094,8 @@
       renderShelf();
     } else if (uiState.mode === 'calendar') {
       renderCalendarSpread();
+    } else if (uiState.mode === 'timetable') {
+      renderTimetable();
     } else {
       renderSpread(visible, task, index);
       renderWeekStrip();
@@ -2320,6 +2358,7 @@
   el.modeShelfBtn.addEventListener('click', () => setMode('shelf'));
   el.modeNotebookBtn.addEventListener('click', () => setMode('notebook'));
   el.modeCalendarBtn.addEventListener('click', () => setMode('calendar'));
+  if (el.modeTimetableBtn) el.modeTimetableBtn.addEventListener('click', () => setMode('timetable'));
   el.backToNotebookBtn.addEventListener('click', () => setMode('notebook'));
 
   el.shelfPrevBtn.addEventListener('click', () => {
@@ -3178,6 +3217,379 @@
     });
   }
 
+  // -------------------------------------------------------------------------
+  // Pinterest-Style Editorial Weekly Timetable (Per-Book & Theme-Matched)
+  // -------------------------------------------------------------------------
+  const TT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const TT_TONE_LABELS = {
+    sand: 'Focus & Core',
+    sage: 'Habit & Wellness',
+    accent: 'Deep Priority',
+    slate: 'Practical / Lab',
+    cream: 'Admin & Meeting'
+  };
+
+  let editingTtBlockId = null;
+  let draftTtDays = new Set([0]);
+  let draftTtTone = 'sand';
+
+  function formatHourRange(h) {
+    const fmt = (hr) => {
+      const h12 = hr % 12 === 0 ? 12 : hr % 12;
+      return `${h12}:00`;
+    };
+    return `${fmt(h)} - ${fmt(h + 1)}`;
+  }
+
+  function getActiveTimetableBookId() {
+    const list = state.activeListFilter === 'all' ? null : getListById(state.activeListFilter);
+    return list && list.showOnShelf ? list.id : 'all';
+  }
+
+  function createDefaultTimetableForBook(bookId) {
+    const book = bookId === 'all'
+      ? { name: state.notebookName && state.notebookName !== 'All Lists' ? state.notebookName : 'Weekly Routine' }
+      : getListById(bookId);
+    const titleLabel = book?.name || 'Weekly Routine';
+    const extraIds = getExtraShelfBookIds();
+    const bookTasks = state.tasks
+      .filter((t) => (bookId === 'all' ? !extraIds.has(t.listId) : t.listId === bookId))
+      .slice(0, 3);
+    const task1 = bookTasks[0]?.title?.slice(0, 22) || 'Morning Focus';
+    const task2 = bookTasks[1]?.title?.slice(0, 22) || 'Core Practice';
+    const task3 = bookTasks[2]?.title?.slice(0, 22) || 'Evening Review';
+
+    return {
+      title: 'Weekly Schedule',
+      subtitle: `${titleLabel.toUpperCase()} · TIME BLOCKS`,
+      showWeekend: false,
+      blocks: [
+        { id: createId('tt'), title: task1, sub: 'Deep Focus Block', startHour: 8, endHour: 10, days: [0, 1], tone: 'sand' },
+        { id: createId('tt'), title: task2, sub: 'Notebook Session', startHour: 10, endHour: 12, days: [0, 1], tone: 'sage' },
+        { id: createId('tt'), title: 'Check-In & Notes', sub: 'Mid-week review', startHour: 10, endHour: 12, days: [3], tone: 'sage' },
+        { id: createId('tt'), title: 'Org / Weekly Prep', sub: 'Quiet Desk', startHour: 8, endHour: 12, days: [4], tone: 'cream' },
+        { id: createId('tt'), title: 'Midday Break & Walk', sub: 'Unplugged reset', startHour: 12, endHour: 14, days: [0, 1, 2, 3, 4], tone: 'sand' },
+        { id: createId('tt'), title: 'Active Sprint', sub: '25m Focus Pill', startHour: 14, endHour: 17, days: [1], tone: 'slate' },
+        { id: createId('tt'), title: task3, sub: 'Journal & Wrap', startHour: 14, endHour: 17, days: [3], tone: 'slate' },
+        { id: createId('tt'), title: 'Skill / Practice', sub: 'Desk Session', startHour: 15, endHour: 18, days: [0], tone: 'accent' },
+        { id: createId('tt'), title: 'Weekly Digest', sub: 'Calendar Seal', startHour: 14, endHour: 16, days: [4], tone: 'sage' }
+      ]
+    };
+  }
+
+  function getActiveTimetable() {
+    if (!state.timetables || typeof state.timetables !== 'object') state.timetables = {};
+    const bookId = getActiveTimetableBookId();
+    if (!state.timetables[bookId]) {
+      state.timetables[bookId] = createDefaultTimetableForBook(bookId);
+      saveState();
+    }
+    return state.timetables[bookId];
+  }
+
+  function splitContiguousDays(daysArray, maxDayIdx) {
+    const sorted = [...new Set(daysArray.filter((d) => d >= 0 && d <= maxDayIdx))].sort((a, b) => a - b);
+    const runs = [];
+    sorted.forEach((d) => {
+      const prev = runs[runs.length - 1];
+      if (prev && prev[prev.length - 1] === d - 1) {
+        prev.push(d);
+      } else {
+        runs.push([d]);
+      }
+    });
+    return runs;
+  }
+
+  function renderTimetable() {
+    if (!el.timetableStage || !el.ttGrid) return;
+    const tt = getActiveTimetable();
+    const dayCount = tt.showWeekend ? 7 : 5;
+    const blocks = Array.isArray(tt.blocks) ? tt.blocks : [];
+
+    el.ttTitleInput.value = tt.title || 'Weekly Schedule';
+    el.ttSubtitleInput.value = tt.subtitle || '';
+    el.ttWeekendToggle.textContent = tt.showWeekend ? 'Mon–Sun (7d)' : 'Mon–Fri (5d)';
+    el.ttWeekendToggle.setAttribute('aria-pressed', String(Boolean(tt.showWeekend)));
+
+    const startHour = blocks.reduce((m, b) => Math.min(m, b.startHour ?? 8), 8);
+    const endHour = blocks.reduce((m, b) => Math.max(m, b.endHour ?? 18), 18);
+    const hourCount = Math.max(8, endHour - startHour);
+
+    el.ttBoard.style.setProperty('--tt-days', String(dayCount));
+    el.ttBoard.style.setProperty('--tt-hours', String(hourCount));
+
+    // Header Day Pills
+    el.ttHeaderRow.textContent = '';
+    const timePill = document.createElement('span');
+    timePill.className = 'tt-pill tt-pill-time';
+    timePill.textContent = 'Time';
+    el.ttHeaderRow.appendChild(timePill);
+
+    const todayIdx = (new Date().getDay() + 6) % 7;
+    for (let d = 0; d < dayCount; d += 1) {
+      const pill = document.createElement('span');
+      pill.className = `tt-pill${d === todayIdx ? ' is-today' : ''}`;
+      pill.textContent = TT_DAYS[d];
+      el.ttHeaderRow.appendChild(pill);
+    }
+
+    // Time Axis Labels
+    el.ttTimeAxis.textContent = '';
+    for (let h = startHour; h < endHour; h += 1) {
+      const lbl = document.createElement('div');
+      lbl.className = 'tt-hour-label';
+      lbl.textContent = formatHourRange(h);
+      el.ttTimeAxis.appendChild(lbl);
+    }
+
+    // Background Clickable Hour Slots + Foreground Spanning Blocks
+    el.ttGrid.textContent = '';
+    for (let r = 0; r < hourCount; r += 1) {
+      for (let c = 0; c < dayCount; c += 1) {
+        const slot = document.createElement('button');
+        slot.type = 'button';
+        slot.className = 'tt-slot';
+        slot.style.gridColumn = String(c + 1);
+        slot.style.gridRow = String(r + 1);
+        slot.setAttribute('aria-label', `Add block on ${TT_DAYS[c]} at ${formatHourRange(startHour + r)}`);
+        slot.addEventListener('click', () => openTtBlockDialog(null, c, startHour + r));
+        el.ttGrid.appendChild(slot);
+      }
+    }
+
+    const usedTones = new Set();
+    blocks.forEach((b) => {
+      const runs = splitContiguousDays(b.days || [0], dayCount - 1);
+      runs.forEach((run) => {
+        const colStart = run[0] + 1;
+        const colEnd = run[run.length - 1] + 2;
+        const rowStart = Math.max(1, (b.startHour - startHour) + 1);
+        const rowEnd = Math.min(hourCount + 1, Math.max(rowStart + 1, (b.endHour - startHour) + 1));
+        const tone = TT_TONE_LABELS[b.tone] ? b.tone : 'sand';
+        usedTones.add(tone);
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'tt-block';
+        card.dataset.tone = tone;
+        card.style.gridColumn = `${colStart} / ${colEnd}`;
+        card.style.gridRow = `${rowStart} / ${rowEnd}`;
+
+        const tEl = document.createElement('div');
+        tEl.className = 'tt-block-title';
+        tEl.textContent = b.title || 'Untitled';
+        card.appendChild(tEl);
+
+        if (b.sub) {
+          const sEl = document.createElement('div');
+          sEl.className = 'tt-block-sub';
+          sEl.textContent = b.sub;
+          card.appendChild(sEl);
+        }
+
+        card.addEventListener('click', () => openTtBlockDialog(b));
+        el.ttGrid.appendChild(card);
+      });
+    });
+
+    // Live "Now" Horizontal Needle
+    const now = new Date();
+    const curHrs = now.getHours() + now.getMinutes() / 60;
+    if (curHrs >= startHour && curHrs <= endHour) {
+      const pct = ((curHrs - startHour) / hourCount) * 100;
+      el.ttNowLine.style.top = `${pct}%`;
+      el.ttNowBadge.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      el.ttNowLine.classList.remove('hidden');
+    } else {
+      el.ttNowLine.classList.add('hidden');
+    }
+
+    // Bottom Color Key Legend
+    el.ttLegendRow.textContent = '';
+    const tonesToShow = usedTones.size > 0 ? [...usedTones] : ['sand', 'sage', 'accent'];
+    tonesToShow.forEach((tone) => {
+      const item = document.createElement('div');
+      item.className = 'tt-legend-item';
+      const dot = document.createElement('span');
+      dot.className = 'tt-tone-dot';
+      dot.dataset.tone = tone;
+      const txt = document.createElement('span');
+      txt.textContent = TT_TONE_LABELS[tone] || tone;
+      item.append(dot, txt);
+      el.ttLegendRow.appendChild(item);
+    });
+  }
+
+  function populateTtTimeSelects() {
+    if (!el.ttStartSelect || !el.ttEndSelect) return;
+    el.ttStartSelect.textContent = '';
+    el.ttEndSelect.textContent = '';
+    for (let h = 6; h <= 21; h += 1) {
+      const label = `${String(h).padStart(2, '0')}:00`;
+      if (h < 21) {
+        const o1 = document.createElement('option');
+        o1.value = String(h);
+        o1.textContent = label;
+        el.ttStartSelect.appendChild(o1);
+      }
+      if (h > 6) {
+        const o2 = document.createElement('option');
+        o2.value = String(h);
+        o2.textContent = label;
+        el.ttEndSelect.appendChild(o2);
+      }
+    }
+  }
+  populateTtTimeSelects();
+
+  function syncTtDialogChips() {
+    el.ttDayChips.querySelectorAll('.tt-day-chip').forEach((chip) => {
+      const d = Number(chip.dataset.day);
+      chip.classList.toggle('selected', draftTtDays.has(d));
+    });
+    el.ttToneChips.querySelectorAll('.tt-tone-chip').forEach((chip) => {
+      chip.classList.toggle('selected', chip.dataset.tone === draftTtTone);
+    });
+  }
+
+  function openTtBlockDialog(existingBlock = null, defaultDay = 0, defaultHour = 9) {
+    if (!el.ttBlockDialog) return;
+    editingTtBlockId = existingBlock ? existingBlock.id : null;
+    el.ttBlockDialogTitle.textContent = existingBlock ? 'Edit Schedule Block' : 'Add Schedule Block';
+    el.ttBlockTitleInput.value = existingBlock ? existingBlock.title : '';
+    el.ttBlockSubInput.value = existingBlock ? (existingBlock.sub || '') : '';
+    const startH = existingBlock ? existingBlock.startHour : Math.min(20, Math.max(6, defaultHour));
+    const endH = existingBlock ? existingBlock.endHour : Math.min(21, startH + 1);
+    el.ttStartSelect.value = String(startH);
+    el.ttEndSelect.value = String(endH);
+    draftTtDays = new Set(existingBlock?.days?.length ? existingBlock.days : [defaultDay]);
+    draftTtTone = existingBlock?.tone || 'sand';
+    el.ttDeleteBlockBtn.classList.toggle('hidden', !existingBlock);
+    syncTtDialogChips();
+    playSfx('ui-click');
+    el.ttBlockDialog.showModal();
+    el.ttBlockTitleInput.focus();
+  }
+
+  if (el.ttTitleInput) {
+    el.ttTitleInput.addEventListener('input', (e) => {
+      getActiveTimetable().title = e.target.value;
+      saveState();
+    });
+  }
+  if (el.ttSubtitleInput) {
+    el.ttSubtitleInput.addEventListener('input', (e) => {
+      getActiveTimetable().subtitle = e.target.value;
+      saveState();
+    });
+  }
+  if (el.ttWeekendToggle) {
+    el.ttWeekendToggle.addEventListener('click', () => {
+      const tt = getActiveTimetable();
+      tt.showWeekend = !tt.showWeekend;
+      playSfx('ui-click');
+      saveState();
+      renderTimetable();
+    });
+  }
+  if (el.ttAddBlockBtn) {
+    el.ttAddBlockBtn.addEventListener('click', () => openTtBlockDialog(null, 0, 9));
+  }
+  if (el.ttAiFillBtn) {
+    el.ttAiFillBtn.addEventListener('click', () => {
+      const tt = getActiveTimetable();
+      const bookId = getActiveTimetableBookId();
+      const fresh = createDefaultTimetableForBook(bookId);
+      tt.blocks = fresh.blocks;
+      playSfx('sparkle');
+      saveState();
+      renderTimetable();
+      showToast('AI refreshed weekly timetable from your notebook!');
+    });
+  }
+  if (el.ttDayChips) {
+    el.ttDayChips.addEventListener('click', (e) => {
+      const chip = e.target.closest('.tt-day-chip');
+      if (!chip) return;
+      const d = Number(chip.dataset.day);
+      if (draftTtDays.has(d) && draftTtDays.size > 1) {
+        draftTtDays.delete(d);
+      } else {
+        draftTtDays.add(d);
+      }
+      playSfx('ui-click');
+      syncTtDialogChips();
+    });
+  }
+  if (el.ttWeekdaysPresetBtn) {
+    el.ttWeekdaysPresetBtn.addEventListener('click', () => {
+      draftTtDays = new Set([0, 1, 2, 3, 4]);
+      playSfx('ui-click');
+      syncTtDialogChips();
+    });
+  }
+  if (el.ttToneChips) {
+    el.ttToneChips.addEventListener('click', (e) => {
+      const chip = e.target.closest('.tt-tone-chip');
+      if (!chip) return;
+      draftTtTone = chip.dataset.tone;
+      playSfx('ui-click');
+      syncTtDialogChips();
+    });
+  }
+  if (el.ttCancelBlockBtn) {
+    el.ttCancelBlockBtn.addEventListener('click', () => el.ttBlockDialog.close());
+  }
+  if (el.ttDeleteBlockBtn) {
+    el.ttDeleteBlockBtn.addEventListener('click', () => {
+      if (!editingTtBlockId) return;
+      const tt = getActiveTimetable();
+      tt.blocks = tt.blocks.filter((b) => b.id !== editingTtBlockId);
+      playSfx('crumple');
+      saveState();
+      el.ttBlockDialog.close();
+      renderTimetable();
+      showToast('Removed schedule block.');
+    });
+  }
+  if (el.ttBlockForm) {
+    el.ttBlockForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = el.ttBlockTitleInput.value.trim();
+      if (!title) return;
+      const sub = el.ttBlockSubInput.value.trim();
+      const startHour = Number(el.ttStartSelect.value);
+      let endHour = Number(el.ttEndSelect.value);
+      if (endHour <= startHour) endHour = Math.min(21, startHour + 1);
+      const days = [...draftTtDays].sort((a, b) => a - b);
+      const tt = getActiveTimetable();
+      if (days.some((d) => d >= 5)) tt.showWeekend = true;
+
+      if (editingTtBlockId) {
+        const idx = tt.blocks.findIndex((b) => b.id === editingTtBlockId);
+        if (idx >= 0) {
+          tt.blocks[idx] = { ...tt.blocks[idx], title, sub, startHour, endHour, days, tone: draftTtTone };
+        }
+      } else {
+        tt.blocks.push({
+          id: createId('tt'),
+          title,
+          sub,
+          startHour,
+          endHour,
+          days,
+          tone: draftTtTone
+        });
+      }
+      playSfx('step-add');
+      saveState();
+      el.ttBlockDialog.close();
+      renderTimetable();
+      showToast('Timetable updated.');
+    });
+  }
+
   // Ctrl/Cmd + K Command Palette
   let paletteItems = [];
   let paletteActiveIdx = 0;
@@ -3187,6 +3599,7 @@
     const groups = [];
     const actions = [
       { group: 'Actions', label: 'New Blank Page', hint: 'Page', run: () => createNewTaskPage() },
+      { group: 'Actions', label: 'Open Weekly Timetable', hint: 'Schedule', run: () => setMode('timetable') },
       { group: 'Actions', label: 'Open Wall Calendar', hint: 'View', run: () => setMode('calendar') },
       { group: 'Actions', label: 'Go to Notebook Shelf', hint: 'View', run: () => setMode('shelf') },
       { group: 'Actions', label: 'Pin / Unpin Current Page', hint: 'Ribbon', run: () => el.pinRibbonBtn?.click() },
